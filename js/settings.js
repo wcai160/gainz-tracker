@@ -38,7 +38,7 @@ export async function openSettings() {
     }, el('span', {}, `Edit muscle groups (${db.state.muscleGroups.length})`), el('span', { class: 'chev' }, '›'))),
     el('h2', { class: 'section-title' }, 'Account'),
     el('div', { class: 'card' },
-      el('p', { class: 'muted small' }, `Signed in as ${db.state.session?.user?.email || ''}`),
+      el('p', { class: 'muted small' }, `Signed in as ${(db.state.session?.user?.email || '').replace(/@example\.com$/, '')}`),
       el('button', {
         type: 'button', class: 'btn btn-danger',
         onclick: async () => { const { error } = await db.sb.auth.signOut(); if (error) showError(error); },

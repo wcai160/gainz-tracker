@@ -52,26 +52,37 @@ function setAuthBusy(busy) {
   $('#signup-btn').disabled = busy;
 }
 
+// Supabase logs in with an email, so a plain username is turned into a stand-in
+// address. Nothing is ever sent to it (email confirmation is off in Supabase).
+// Typing a real email (anything with @) still works for older accounts.
+const USERNAME_DOMAIN = 'example.com';
+function loginEmail() {
+  const raw = $('#auth-email').value.trim().toLowerCase();
+  if (raw.includes('@')) return { email: raw };
+  if (!/^[a-z0-9][a-z0-9._-]{1,29}$/.test(raw)) return { error: 'Usernames are 2–30 letters, numbers, dots, dashes or underscores.' };
+  return { email: `${raw}@${USERNAME_DOMAIN}` };
+}
+
 async function handleLogin(e) {
   e.preventDefault();
   $('#auth-msg').textContent = '';
+  const who = loginEmail();
+  if (who.error) { $('#auth-msg').textContent = who.error; return; }
   setAuthBusy(true);
-  const { error } = await db.sb.auth.signInWithPassword({
-    email: $('#auth-email').value.trim(), password: $('#auth-password').value,
-  });
+  const { error } = await db.sb.auth.signInWithPassword({ email: who.email, password: $('#auth-password').value });
   setAuthBusy(false);
-  if (error) $('#auth-msg').textContent = error.message;
+  if (error) $('#auth-msg').textContent = /invalid login/i.test(error.message) ? 'Wrong username or password.' : error.message;
 }
 
 async function handleSignup() {
   if (!$('#auth-form').reportValidity()) return;
   $('#auth-msg').textContent = '';
+  const who = loginEmail();
+  if (who.error) { $('#auth-msg').textContent = who.error; return; }
   setAuthBusy(true);
-  const { data, error } = await db.sb.auth.signUp({
-    email: $('#auth-email').value.trim(), password: $('#auth-password').value,
-  });
+  const { data, error } = await db.sb.auth.signUp({ email: who.email, password: $('#auth-password').value });
   setAuthBusy(false);
-  if (error) $('#auth-msg').textContent = error.message;
+  if (error) $('#auth-msg').textContent = /already registered/i.test(error.message) ? 'That username is taken.' : error.message;
   else if (!data.session) $('#auth-msg').textContent = 'Check your email to confirm your account, then log in.';
 }
 
