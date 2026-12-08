@@ -196,6 +196,9 @@ textarea.setup { min-height: 40px; font-size: 15px; padding: 8px 10px; }
 .stat-value { font-size: 20px; font-weight: 700; margin-top: 4px; }
 .stat-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
 .chart-wrap { position: relative; height: 220px; }
+.chart-note { margin: -6px 0 10px; }
+.range-chips { margin-bottom: 14px; }
+.range-chips .chip { min-width: 56px; }
 .session-line { padding: 8px 0; border-bottom: 1px solid var(--border); }
 .session-line:last-child { border-bottom: 0; }
 .session-date { font-size: 13px; color: var(--muted); }
