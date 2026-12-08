@@ -112,6 +112,9 @@ button.list-item:active { background: var(--surface-2); }
 .section-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
 .section-head h2 { margin: 0; }
 .section-title { margin-top: 24px; }
+.workout-item { padding: 0 10px 0 0; }
+.workout-open { flex: 1; min-width: 0; text-align: left; background: none; border: 0; color: inherit; padding: 13px 16px; }
+.workout-open:active { background: var(--surface-2); }
 .workout-item .wi-title { font-weight: 600; }
 
 /* ---------- Chips ---------- */

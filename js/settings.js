@@ -1,5 +1,5 @@
 // Settings (gear icon): exercises, muscle groups, account.
-import { fill, el, $, show, toast, showError } from './ui.js';
+import { fill, el, $, show, toast, showError, resizeImage, viewPhoto } from './ui.js';
 import * as db from './db.js';
 import { renderPhotos } from './workout-form.js';
 
@@ -80,14 +80,40 @@ export async function openExerciseEdit(id) {
   renderChips();
 
   const photos = el('div', { class: 'photos' });
+  const pending = []; // photos picked before a new exercise is saved: [{ blob, url }]
   if (ex) renderPhotos(photos, ex.id);
+  else renderPending();
+
+  function renderPending() {
+    const input = el('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true });
+    const addBtn = el('label', { class: 'photo-add' }, '📷 Add photo', input);
+    input.addEventListener('change', async () => {
+      const files = [...(input.files || [])];
+      if (!files.length) return;
+      addBtn.classList.add('busy');
+      for (const file of files) {
+        try {
+          const blob = await resizeImage(file);
+          pending.push({ blob, url: URL.createObjectURL(blob) });
+        } catch (err) { showError(err); }
+      }
+      renderPending();
+    });
+    fill(photos,
+      pending.map((ph, i) => el('button', {
+        type: 'button', class: 'thumb', 'aria-label': 'View photo',
+        onclick: () => viewPhoto(ph.url, () => { URL.revokeObjectURL(ph.url); pending.splice(i, 1); renderPending(); }),
+      }, el('img', { src: ph.url, alt: '' }))),
+      addBtn,
+    );
+  }
 
   const form = el('form', { class: 'card', autocomplete: 'off' },
     el('label', { class: 'field' }, el('span', {}, 'Name'), name),
     el('div', { class: 'field' }, el('span', { class: 'label' }, 'Muscle groups'), chips),
     el('label', { class: 'field' }, el('span', {}, 'Setup notes (shown every time you log it)'), notes),
     el('label', { class: 'field' }, el('span', {}, 'Default unit (e.g. lb, lb per side, pin #)'), unit),
-    ex ? el('div', { class: 'field' }, el('span', { class: 'label' }, 'Photos'), photos) : el('p', { class: 'muted small' }, 'You can add photos after saving.'),
+    el('div', { class: 'field' }, el('span', { class: 'label' }, 'Photos (machine setup, optional)'), photos),
     el('button', { type: 'submit', class: 'btn btn-primary' }, 'Save'),
     ex ? el('button', { type: 'button', class: 'btn btn-danger', onclick: remove }, 'Delete exercise') : null,
     msg,
@@ -112,6 +138,13 @@ export async function openExerciseEdit(id) {
         await db.setExerciseGroups(saved, db.orderedGroupIds([...chosen]));
       } else {
         saved = await db.createExercise({ ...fields, groupIds: db.orderedGroupIds([...chosen]) });
+        let failed = 0;
+        for (const ph of pending) {
+          try { await db.addPhoto(saved.id, ph.blob); } catch (err) { console.warn(err); failed += 1; }
+          URL.revokeObjectURL(ph.url);
+        }
+        pending.length = 0;
+        if (failed) { toast(`Exercise saved, but ${failed} photo${failed === 1 ? '' : 's'} didn't upload. Try adding again.`, true); location.replace(`#/settings/ex/${saved.id}`); return; }
       }
       toast('Saved');
       location.replace(ex ? '#/settings' : `#/settings/ex/${saved.id}`);

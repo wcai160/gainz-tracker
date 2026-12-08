@@ -211,10 +211,10 @@ async function attachEntries(workouts) {
   return workouts;
 }
 
-export async function listWorkouts({ before = null, pageSize = 15 } = {}) {
-  let q = sb.from('workouts').select(WORKOUT_COLS).eq('status', 'submitted')
-    .order('performed_on', { ascending: false }).order('started_at', { ascending: false }).limit(pageSize);
-  if (before) q = q.lt('performed_on', before);
+export async function listWorkouts({ offset = 0, pageSize = 15 } = {}) {
+  const q = sb.from('workouts').select(WORKOUT_COLS).eq('status', 'submitted')
+    .order('performed_on', { ascending: false }).order('started_at', { ascending: false }).order('id', { ascending: false })
+    .range(offset, offset + pageSize - 1);
   return attachEntries(check(await q));
 }
 

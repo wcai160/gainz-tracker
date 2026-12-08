@@ -43,8 +43,7 @@ function renderList(root) {
     onclick: async (e) => {
       e.currentTarget.disabled = true;
       try {
-        const last = cache.items[cache.items.length - 1];
-        const next = await db.listWorkouts({ before: last.performed_on });
+        const next = await db.listWorkouts({ offset: cache.items.length });
         cache.items.push(...next);
         cache.done = next.length < 15;
       } catch (err) { showError(err); }
@@ -56,21 +55,40 @@ function renderList(root) {
     el('div', { class: 'list' }, cache.items.map((w) => {
       const setCount = w.entries.reduce((n, e) => n + e.sets.length, 0);
       const names = w.entries.map((e) => db.exerciseById(e.exercise_id)?.name).filter(Boolean);
-      return el('button', {
-        type: 'button', class: 'list-item workout-item',
-        onclick: () => { location.hash = `#/history/${w.id}`; },
-      },
-        el('div', {},
+      return el('div', { class: 'list-item workout-item' },
+        el('button', {
+          type: 'button', class: 'workout-open',
+          onclick: () => { location.hash = `#/history/${w.id}`; },
+        },
           el('div', { class: 'wi-title' }, dayLabel(w.performed_on),
             el('span', { class: 'muted small' }, ` · ${w.entries.length} lift${w.entries.length === 1 ? '' : 's'}, ${setCount} set${setCount === 1 ? '' : 's'}`)),
           el('div', { class: 'muted small' }, names.slice(0, 4).join(', ') + (names.length > 4 ? ` +${names.length - 4}` : '')),
           dayInfoText(w) ? el('div', { class: 'muted small' }, dayInfoText(w)) : null,
         ),
-        el('span', { class: 'chev' }, '›'),
+        el('button', {
+          type: 'button', class: 'icon-sm danger', 'aria-label': `Delete workout from ${dayLabel(w.performed_on)}`,
+          onclick: async () => {
+            if (!(await confirmDelete(w))) return;
+            cache.items = cache.items.filter((x) => x.id !== w.id);
+            renderList(root);
+          },
+        }, '×'),
       );
     })),
     more,
   );
+}
+
+// Confirm, then delete a workout. Resolves true if it was deleted.
+async function confirmDelete(w) {
+  const setCount = w.entries.reduce((n, e) => n + e.sets.length, 0);
+  if (!confirm(`Delete the workout from ${dayLabel(w.performed_on)} (${w.entries.length} lift${w.entries.length === 1 ? '' : 's'}, ${setCount} set${setCount === 1 ? '' : 's'})? This can’t be undone.`)) return false;
+  try {
+    await db.deleteWorkout(w.id);
+    clearLastPerformance();
+    toast('Workout deleted');
+    return true;
+  } catch (err) { showError(err); return false; }
 }
 
 // ---------- Detail ----------
@@ -116,6 +134,10 @@ export async function openWorkout(id) {
       }, 'Do again today'),
       el('button', { type: 'button', class: 'btn', onclick: () => saveAsTemplate(formFromWorkout(w)) }, 'Save workout'),
     ),
+    el('button', {
+      type: 'button', class: 'link-danger',
+      onclick: async () => { if (await confirmDelete(w)) { resetHistory(); location.replace('#/history'); } },
+    }, 'Delete workout'),
   );
 }
 
