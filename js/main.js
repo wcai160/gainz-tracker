@@ -1,0 +1,112 @@
+// Entry point: config check, sign in, routing between tabs.
+import { el, $, show, toast, showError } from './ui.js';
+import * as db from './db.js';
+import { openToday, flushDraft, resetToday } from './today.js';
+import { openHistory, openWorkout, openWorkoutEdit, resetHistory } from './history.js';
+import { openProgress } from './progress.js';
+import { openSettings, openExerciseEdit, openGroups } from './settings.js';
+
+function isConfigured() {
+  const c = window.APP_CONFIG || {};
+  return c.SUPABASE_URL && c.SUPABASE_PUBLISHABLE_KEY &&
+    !c.SUPABASE_URL.includes('YOUR-') && !c.SUPABASE_PUBLISHABLE_KEY.includes('YOUR-');
+}
+
+// ---------- Router ----------
+async function route() {
+  try {
+    if (!isConfigured()) return show('config', { title: 'Setup', tabs: false });
+    if (!db.state.session) return show('auth', { title: 'Gainz', tabs: false });
+
+    const h = location.hash || '#/today';
+    let m;
+    if (h === '#/today') return await openToday();
+    if (h === '#/history') return await openHistory();
+    if ((m = h.match(/^#\/history\/(\d+)$/))) return await openWorkout(Number(m[1]));
+    if ((m = h.match(/^#\/history\/(\d+)\/edit$/))) return await openWorkoutEdit(Number(m[1]));
+    if (h === '#/progress') return await openProgress();
+    if (h === '#/settings') return await openSettings();
+    if (h === '#/settings/groups') return await openGroups();
+    if (h === '#/settings/ex/new') return await openExerciseEdit(null);
+    if ((m = h.match(/^#\/settings\/ex\/(\d+)$/))) return await openExerciseEdit(Number(m[1]));
+    location.replace('#/today');
+  } catch (err) {
+    showError(err);
+  }
+}
+
+// Unit suggestions for the weight "unit" boxes.
+async function refreshWeightLabels() {
+  try {
+    const labels = await db.weightLabels();
+    $('#weight-labels').replaceChildren(...labels.map((l) => el('option', { value: l })));
+  } catch (err) {
+    console.warn('Could not load unit suggestions', err);
+  }
+}
+
+// ---------- Auth ----------
+function setAuthBusy(busy) {
+  $('#login-btn').disabled = busy;
+  $('#signup-btn').disabled = busy;
+}
+
+async function handleLogin(e) {
+  e.preventDefault();
+  $('#auth-msg').textContent = '';
+  setAuthBusy(true);
+  const { error } = await db.sb.auth.signInWithPassword({
+    email: $('#auth-email').value.trim(), password: $('#auth-password').value,
+  });
+  setAuthBusy(false);
+  if (error) $('#auth-msg').textContent = error.message;
+}
+
+async function handleSignup() {
+  if (!$('#auth-form').reportValidity()) return;
+  $('#auth-msg').textContent = '';
+  setAuthBusy(true);
+  const { data, error } = await db.sb.auth.signUp({
+    email: $('#auth-email').value.trim(), password: $('#auth-password').value,
+  });
+  setAuthBusy(false);
+  if (error) $('#auth-msg').textContent = error.message;
+  else if (!data.session) $('#auth-msg').textContent = 'Check your email to confirm your account, then log in.';
+}
+
+// ---------- Start ----------
+async function init() {
+  $('#auth-form').addEventListener('submit', handleLogin);
+  $('#signup-btn').addEventListener('click', handleSignup);
+  window.addEventListener('hashchange', () => { flushDraft(); route(); });
+  window.addEventListener('gainz:labels-changed', refreshWeightLabels);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushDraft(); });
+
+  if (!isConfigured()) return route();
+  if (!window.supabase) { toast('Could not load Supabase. Check your connection and reload.', true); return; }
+
+  db.initClient(window.APP_CONFIG.SUPABASE_URL, window.APP_CONFIG.SUPABASE_PUBLISHABLE_KEY);
+  const { data } = await db.sb.auth.getSession();
+  db.state.session = data.session;
+
+  db.sb.auth.onAuthStateChange((_event, session) => {
+    const changedUser = (session?.user?.id || null) !== (db.state.session?.user?.id || null);
+    db.state.session = session;
+    if (!changedUser) return;
+    db.resetState();
+    resetToday();
+    resetHistory();
+    // Defer: supabase-js recommends not making other calls inside this callback.
+    setTimeout(() => {
+      if (session) refreshWeightLabels();
+      // Land on Today after signing in (replace() fires hashchange, which routes).
+      if (session && location.hash !== '#/today') location.replace('#/today');
+      else route();
+    }, 0);
+  });
+
+  if (db.state.session) refreshWeightLabels();
+  route();
+}
+
+init();

@@ -7,187 +7,17 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Lifts">
+  <meta name="apple-mobile-web-app-title" content="Gainz">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-  <title>Lifts</title>
-  <style>
-    :root {
-      --bg: #111418;
-      --surface: #1b2027;
-      --surface-2: #252b34;
-      --border: #313844;
-      --text: #eef1f5;
-      --muted: #8d97a5;
-      --accent: #4ade80;
-      --accent-text: #06260f;
-      --danger: #f87171;
-      --radius: 14px;
-    }
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    html, body { margin: 0; background: var(--bg); color: var(--text); }
-    body {
-      font: 16px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      padding-bottom: env(safe-area-inset-bottom);
-      min-height: 100vh;
-    }
-    [hidden] { display: none !important; }
-    button, input, textarea { font: inherit; color: inherit; }
-    button { cursor: pointer; }
-
-    .topbar {
-      position: sticky; top: 0; z-index: 10;
-      display: grid; grid-template-columns: 64px 1fr 64px; align-items: center;
-      padding: calc(env(safe-area-inset-top) + 6px) 8px 6px;
-      background: rgba(17, 20, 24, 0.92); backdrop-filter: blur(10px);
-      border-bottom: 1px solid var(--border);
-    }
-    .topbar h1 {
-      margin: 0; font-size: 18px; text-align: center;
-      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    }
-    .icon-btn {
-      background: none; border: 0; color: var(--accent);
-      font-size: 16px; padding: 10px 8px; min-height: 44px;
-    }
-    #back-btn { grid-column: 1; }
-    .topbar h1 { grid-column: 2; }
-    #header-action { grid-column: 3; }
-    #back-btn { font-size: 30px; line-height: 1; text-align: left; padding-top: 4px; }
-    #header-action { text-align: right; }
-
-    main { max-width: 560px; margin: 0 auto; padding: 16px; }
-
-    .card {
-      background: var(--surface); border: 1px solid var(--border);
-      border-radius: var(--radius); padding: 16px; margin-bottom: 16px;
-    }
-    .card h2 { margin: 0 0 12px; font-size: 15px; color: var(--muted); font-weight: 600;
-      text-transform: uppercase; letter-spacing: .04em; }
-
-    label { display: block; font-size: 14px; color: var(--muted); margin: 0 0 6px; }
-    input[type=email], input[type=password], input[type=text], input[type=number], input[type=search], textarea {
-      width: 100%; background: var(--surface-2); border: 1px solid var(--border);
-      border-radius: 10px; padding: 12px; font-size: 17px; outline: none;
-    }
-    select {
-      width: 100%; background: var(--surface-2); border: 1px solid var(--border);
-      border-radius: 10px; padding: 14px 40px 14px 12px; font-size: 18px; font-weight: 600;
-      color: var(--text); outline: none; -webkit-appearance: none; appearance: none; min-height: 52px;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1 1l6 6 6-6' stroke='%238d97a5' stroke-width='2' fill='none'/%3E%3C/svg%3E");
-      background-repeat: no-repeat; background-position: right 14px center;
-    }
-    input:focus, textarea:focus, select:focus { border-color: var(--accent); }
-    textarea { min-height: 90px; resize: vertical; }
-    .field { margin-bottom: 14px; }
-
-    .btn {
-      display: block; width: 100%; border: 0; border-radius: 12px;
-      padding: 14px; font-size: 17px; font-weight: 600; min-height: 52px;
-      background: var(--surface-2); border: 1px solid var(--border);
-    }
-    .btn-primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
-    .btn-danger { background: none; color: var(--danger); border-color: var(--danger); }
-    .btn:disabled { opacity: .5; }
-    .btn + .btn { margin-top: 10px; }
-    .msg { margin-top: 12px; font-size: 14px; color: var(--danger); min-height: 1em; }
-    .muted { color: var(--muted); }
-    .small { font-size: 13px; }
-
-    /* Exercise list */
-    .group-title { margin: 20px 4px 8px; font-size: 13px; color: var(--muted);
-      text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
-    .list { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
-    .list-item {
-      display: flex; justify-content: space-between; align-items: center; gap: 8px;
-      width: 100%; text-align: left; background: none; border: 0;
-      border-bottom: 1px solid var(--border); padding: 14px 16px; min-height: 52px;
-    }
-    .list-item:last-child { border-bottom: 0; }
-    .list-item:active { background: var(--surface-2); }
-    .list-item .chev { color: var(--muted); font-size: 20px; }
-    .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-    .tag { font-size: 11px; color: var(--muted); background: var(--surface-2); padding: 2px 8px; border-radius: 999px; }
-    .empty { text-align: center; padding: 40px 16px; color: var(--muted); }
-    .list-footer { margin-top: 32px; text-align: center; }
-    .list-footer button { background: none; border: 0; color: var(--danger); padding: 12px; }
-
-    .fab {
-      position: fixed; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom));
-      background: var(--accent); color: var(--accent-text); border: 0; border-radius: 999px;
-      padding: 16px 22px; font-size: 17px; font-weight: 700;
-      box-shadow: 0 6px 20px rgba(0,0,0,.45);
-    }
-
-    /* Muscle group chips */
-    .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-    .chip {
-      border: 1px solid var(--border); background: var(--surface-2); border-radius: 999px;
-      padding: 10px 14px; font-size: 15px; min-height: 44px;
-    }
-    .chip[aria-pressed=true] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
-
-    .chip-new { background: none; border-style: dashed; color: var(--accent); }
-
-    /* Muscle groups screen */
-    .group-row { display: flex; align-items: center; gap: 6px; padding: 8px 8px 8px 12px; border-bottom: 1px solid var(--border); }
-    .group-row:last-child { border-bottom: 0; }
-    .group-name { flex: 1; min-width: 0; }
-    .group-name input { background: none; border: 1px solid transparent; padding: 6px 8px; margin-left: -8px; font-size: 17px; }
-    .group-name input:focus { background: var(--surface-2); border-color: var(--accent); }
-    .group-name .meta { font-size: 12px; color: var(--muted); }
-    .sq { width: 44px; height: 44px; flex: none; border: 1px solid var(--border); background: var(--surface-2); border-radius: 10px; font-size: 18px; }
-    .sq.del { color: var(--danger); }
-    .add-row { display: flex; gap: 8px; margin-top: 16px; }
-    .add-row input { flex: 1; }
-    .add-row .btn { width: auto; padding: 0 20px; }
-
-    /* Log set form */
-    .stepper { display: grid; grid-template-columns: 64px 1fr 64px; gap: 8px; align-items: stretch; }
-    .stepper button {
-      border: 1px solid var(--border); background: var(--surface-2); border-radius: 12px;
-      font-size: 22px; font-weight: 600; min-height: 60px;
-    }
-    .stepper button:active, .effort button:active { transform: scale(.97); }
-    .stepper input { text-align: center; font-size: 28px; font-weight: 700; padding: 8px; }
-    .effort { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-    .effort button {
-      border: 1px solid var(--border); background: var(--surface-2); border-radius: 12px;
-      min-height: 60px; padding: 6px 2px; line-height: 1.15;
-    }
-    .effort button b { display: block; font-size: 20px; }
-    .effort button span { font-size: 11px; color: var(--muted); }
-    .effort button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
-    .effort button[aria-pressed=true] span { color: var(--accent-text); }
-    #log-btn { font-size: 20px; min-height: 64px; margin-top: 16px; }
-    .notes { white-space: pre-wrap; color: var(--muted); font-size: 14px; margin: 0 0 16px; }
-
-    /* History */
-    .day { margin-bottom: 14px; }
-    .day-head { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted);
-      margin: 0 2px 6px; }
-    .set-row { display: flex; align-items: center; justify-content: space-between;
-      background: var(--surface-2); border-radius: 10px; padding: 8px 6px 8px 12px; margin-bottom: 6px; }
-    .set-row .main { font-weight: 600; }
-    .set-row .meta { font-size: 12px; color: var(--muted); }
-    .set-row .del { background: none; border: 0; color: var(--muted); font-size: 20px; padding: 8px 12px; min-height: 44px; }
-    .chart-wrap { position: relative; height: 220px; }
-
-    #toast {
-      position: fixed; left: 50%; transform: translateX(-50%);
-      top: calc(env(safe-area-inset-top) + 64px); z-index: 50;
-      background: var(--text); color: var(--bg); padding: 12px 18px; border-radius: 999px;
-      font-weight: 600; font-size: 15px; box-shadow: 0 6px 20px rgba(0,0,0,.4);
-      max-width: calc(100% - 32px); text-align: center;
-    }
-    #toast.error { background: var(--danger); color: #fff; }
-  </style>
+  <link rel="stylesheet" href="css/styles.css">
+  <title>Gainz</title>
 </head>
 <body>
   <header class="topbar">
     <button id="back-btn" class="icon-btn" hidden aria-label="Back">‹</button>
-    <h1 id="title">Lifts</h1>
+    <h1 id="title">Gainz</h1>
     <button id="header-action" class="icon-btn" hidden></button>
   </header>
 
@@ -204,116 +34,41 @@
     <section id="view-auth" hidden>
       <form id="auth-form" class="card" autocomplete="on">
         <h2>Welcome</h2>
-        <div class="field">
-          <label for="auth-email">Email</label>
+        <label class="field"><span>Email</span>
           <input id="auth-email" type="email" autocomplete="email" required>
-        </div>
-        <div class="field">
-          <label for="auth-password">Password</label>
+        </label>
+        <label class="field"><span>Password</span>
           <input id="auth-password" type="password" autocomplete="current-password" minlength="6" required>
-        </div>
+        </label>
         <button type="submit" class="btn btn-primary" id="login-btn">Log in</button>
         <button type="button" class="btn" id="signup-btn">Create account</button>
         <div class="msg" id="auth-msg"></div>
       </form>
     </section>
 
-    <!-- Exercise list -->
-    <section id="view-list" hidden>
-      <input id="search" type="search" placeholder="Search exercises" autocomplete="off">
-      <div id="exercise-list"></div>
-      <div class="list-footer">
-        <div class="muted small" id="user-email"></div>
-        <button id="logout-btn" type="button">Log out</button>
-      </div>
-      <div style="height: 80px"></div>
-      <button class="fab" id="add-exercise-btn" type="button">+ Exercise</button>
-    </section>
-
-    <!-- One exercise: log + chart + history -->
-    <section id="view-exercise" hidden>
-      <div class="field">
-        <label for="ex-picker">Exercise</label>
-        <select id="ex-picker"></select>
-      </div>
-      <p class="notes" id="ex-notes" hidden></p>
-      <form id="log-form" class="card" autocomplete="off">
-        <h2>Log a set</h2>
-        <div class="field">
-          <label for="log-weight">Weight (lb)</label>
-          <div class="stepper">
-            <button type="button" data-step="weight" data-delta="-5" aria-label="Weight minus 5">−5</button>
-            <input id="log-weight" type="number" inputmode="decimal" step="any" min="0" max="9999" placeholder="0">
-            <button type="button" data-step="weight" data-delta="5" aria-label="Weight plus 5">+5</button>
-          </div>
-        </div>
-        <div class="field">
-          <label for="log-reps">Reps</label>
-          <div class="stepper">
-            <button type="button" data-step="reps" data-delta="-1" aria-label="Reps minus 1">−1</button>
-            <input id="log-reps" type="number" inputmode="numeric" step="1" min="1" max="999" placeholder="0">
-            <button type="button" data-step="reps" data-delta="1" aria-label="Reps plus 1">+1</button>
-          </div>
-        </div>
-        <label>Effort (optional)</label>
-        <div class="effort" id="effort-btns">
-          <button type="button" data-effort="1" aria-pressed="false"><b>1</b><span>Easy</span></button>
-          <button type="button" data-effort="2" aria-pressed="false"><b>2</b><span>Moderate</span></button>
-          <button type="button" data-effort="3" aria-pressed="false"><b>3</b><span>Hard</span></button>
-          <button type="button" data-effort="4" aria-pressed="false"><b>4</b><span>Max</span></button>
-        </div>
-        <button type="submit" class="btn btn-primary" id="log-btn">Log set</button>
-      </form>
-
-      <div class="card">
-        <h2>Top weight per day</h2>
-        <div class="chart-wrap"><canvas id="chart"></canvas></div>
-        <p class="muted small" id="chart-empty" hidden>Log some sets to see your progress chart.</p>
-      </div>
-
-      <div class="card">
-        <h2>History</h2>
-        <div id="history"></div>
-      </div>
-    </section>
-
-    <!-- Manage muscle groups -->
-    <section id="view-groups" hidden>
-      <p class="muted small">Tap a name to rename it. Use the arrows to change the order on the list screen.</p>
-      <div class="list" id="group-list"></div>
-      <form id="group-add-form" class="add-row" autocomplete="off">
-        <input id="group-new-name" type="text" maxlength="40" placeholder="New muscle group" required>
-        <button type="submit" class="btn btn-primary">Add</button>
-      </form>
-    </section>
-
-    <!-- Add / edit exercise -->
-    <section id="view-edit" hidden>
-      <form id="edit-form" class="card" autocomplete="off">
-        <div class="field">
-          <label for="edit-name">Name</label>
-          <input id="edit-name" type="text" maxlength="80" required placeholder="e.g. Bench Press">
-        </div>
-        <div class="field">
-          <label>Muscle groups</label>
-          <div class="chips" id="edit-groups"></div>
-        </div>
-        <div class="field">
-          <label for="edit-notes">Notes</label>
-          <textarea id="edit-notes" placeholder="Setup, cues, seat height…"></textarea>
-        </div>
-        <button type="submit" class="btn btn-primary" id="save-btn">Save</button>
-        <button type="button" class="btn btn-danger" id="delete-btn" hidden>Delete exercise</button>
-        <div class="msg" id="edit-msg"></div>
-      </form>
-    </section>
+    <section id="view-today" hidden><div id="today-root"></div></section>
+    <section id="view-history" hidden><div id="history-root"></div></section>
+    <section id="view-workout" hidden><div id="workout-root"></div></section>
+    <section id="view-progress" hidden><div id="progress-root"></div></section>
+    <section id="view-settings" hidden><div id="settings-root"></div></section>
+    <section id="view-exercise-edit" hidden><div id="exercise-edit-root"></div></section>
+    <section id="view-groups" hidden><div id="groups-root"></div></section>
   </main>
 
-  <div id="toast" hidden></div>
+  <nav class="tabbar" id="tabbar" hidden aria-label="Main">
+    <a href="#/today" data-tab="today"><span class="ico" aria-hidden="true">＋</span>Today</a>
+    <a href="#/history" data-tab="history"><span class="ico" aria-hidden="true">☰</span>History</a>
+    <a href="#/progress" data-tab="progress"><span class="ico" aria-hidden="true">↗</span>Progress</a>
+  </nav>
+
+  <!-- Suggestions for the weight "unit" boxes (filled from your past entries) -->
+  <datalist id="weight-labels"></datalist>
+
+  <div id="toast" hidden role="status" aria-live="polite"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="config.js"></script>
-  <script src="app.js"></script>
+  <script type="module" src="js/main.js"></script>
 </body>
 </html>

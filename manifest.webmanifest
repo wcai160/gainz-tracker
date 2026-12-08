@@ -1,6 +1,6 @@
 {
-  "name": "Lift Tracker",
-  "short_name": "Lifts",
+  "name": "Gainz Tracker",
+  "short_name": "Gainz",
   "description": "Log lifts and track progress.",
   "start_url": "./",
   "scope": "./",
