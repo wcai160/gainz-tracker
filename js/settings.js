@@ -1,11 +1,11 @@
-// Settings (gear icon): exercises, muscle groups, account.
+// Exercises tab: manage exercises, muscle groups, account.
 import { fill, el, $, show, toast, showError, resizeImage, viewPhoto } from './ui.js';
 import * as db from './db.js';
 import { renderPhotos } from './workout-form.js';
 
 // ---------- Main settings screen ----------
 export async function openSettings() {
-  show('settings', { title: 'Settings', back: '#/today', tabs: false });
+  show('settings', { title: 'Exercises' });
   const root = $('#settings-root');
   await db.loadCore(true);
 
@@ -15,7 +15,7 @@ export async function openSettings() {
     const q = search.value.trim().toLowerCase();
     const items = db.state.exercises.filter((ex) => !q || ex.name.toLowerCase().includes(q));
     fill(listBox, items.length ? el('div', { class: 'list' }, items.map((ex) => el('button', {
-      type: 'button', class: 'list-item', onclick: () => { location.hash = `#/settings/ex/${ex.id}`; },
+      type: 'button', class: 'list-item', onclick: () => { location.hash = `#/exercises/${ex.id}`; },
     },
       el('div', {},
         el('div', {}, ex.name),
@@ -28,13 +28,13 @@ export async function openSettings() {
   renderList();
 
   fill(root, 
-    el('div', { class: 'section-head' }, el('h2', {}, 'Exercises'),
-      el('button', { type: 'button', class: 'btn btn-sm btn-primary', onclick: () => { location.hash = '#/settings/ex/new'; } }, '+ New')),
+    el('div', { class: 'section-head' }, el('h2', {}, 'Your exercises'),
+      el('button', { type: 'button', class: 'btn btn-sm btn-primary', onclick: () => { location.hash = '#/exercises/new'; } }, '+ New')),
     search,
     listBox,
     el('h2', { class: 'section-title' }, 'Muscle groups'),
     el('div', { class: 'list' }, el('button', {
-      type: 'button', class: 'list-item', onclick: () => { location.hash = '#/settings/groups'; },
+      type: 'button', class: 'list-item', onclick: () => { location.hash = '#/exercises/groups'; },
     }, el('span', {}, `Edit muscle groups (${db.state.muscleGroups.length})`), el('span', { class: 'chev' }, '›'))),
     el('h2', { class: 'section-title' }, 'Account'),
     el('div', { class: 'card' },
@@ -51,8 +51,8 @@ export async function openSettings() {
 export async function openExerciseEdit(id) {
   await db.loadCore();
   const ex = id == null ? null : db.exerciseById(id);
-  if (id != null && !ex) { location.hash = '#/settings'; return; }
-  show('exercise-edit', { title: ex ? 'Edit exercise' : 'New exercise', back: '#/settings', tabs: false });
+  if (id != null && !ex) { location.hash = '#/exercises'; return; }
+  show('exercise-edit', { title: ex ? 'Edit exercise' : 'New exercise', back: '#/exercises' });
 
   const chosen = new Set(ex?.groupIds || []);
   const name = el('input', { type: 'text', maxlength: '80', required: true, value: ex?.name || '', placeholder: 'e.g. Hack Squat' });
@@ -144,10 +144,10 @@ export async function openExerciseEdit(id) {
           URL.revokeObjectURL(ph.url);
         }
         pending.length = 0;
-        if (failed) { toast(`Exercise saved, but ${failed} photo${failed === 1 ? '' : 's'} didn't upload. Try adding again.`, true); location.replace(`#/settings/ex/${saved.id}`); return; }
+        if (failed) { toast(`Exercise saved, but ${failed} photo${failed === 1 ? '' : 's'} didn't upload. Try adding again.`, true); location.replace(`#/exercises/${saved.id}`); return; }
       }
       toast('Saved');
-      location.replace(ex ? '#/settings' : `#/settings/ex/${saved.id}`);
+      location.replace(ex ? '#/exercises' : `#/exercises/${saved.id}`);
     } catch (err) {
       msg.textContent = err.code === '23505' ? 'You already have an exercise with that name.' : err.message;
     }
@@ -158,7 +158,7 @@ export async function openExerciseEdit(id) {
     try {
       await db.deleteExercise(ex.id);
       toast('Exercise deleted');
-      location.replace('#/settings');
+      location.replace('#/exercises');
     } catch (err) { showError(err); }
   }
 }
@@ -177,7 +177,7 @@ async function promptNewGroup() {
 
 // ---------- Muscle groups ----------
 export async function openGroups() {
-  show('groups', { title: 'Muscle groups', back: '#/settings', tabs: false });
+  show('groups', { title: 'Muscle groups', back: '#/exercises' });
   await db.loadCore();
   const root = $('#groups-root');
 

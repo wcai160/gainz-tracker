@@ -25,10 +25,11 @@ async function route() {
     if ((m = h.match(/^#\/history\/(\d+)$/))) return await openWorkout(Number(m[1]));
     if ((m = h.match(/^#\/history\/(\d+)\/edit$/))) return await openWorkoutEdit(Number(m[1]));
     if (h === '#/progress') return await openProgress();
-    if (h === '#/settings') return await openSettings();
-    if (h === '#/settings/groups') return await openGroups();
-    if (h === '#/settings/ex/new') return await openExerciseEdit(null);
-    if ((m = h.match(/^#\/settings\/ex\/(\d+)$/))) return await openExerciseEdit(Number(m[1]));
+    if (h === '#/exercises') return await openSettings();
+    if (h === '#/exercises/groups') return await openGroups();
+    if (h === '#/exercises/new') return await openExerciseEdit(null);
+    if ((m = h.match(/^#\/exercises\/(\d+)$/))) return await openExerciseEdit(Number(m[1]));
+    if (h.startsWith('#/settings')) return location.replace('#/exercises'); // old links
     location.replace('#/today');
   } catch (err) {
     showError(err);

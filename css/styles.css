@@ -51,7 +51,7 @@ main { max-width: 600px; margin: 0 auto; padding: 16px; }
 /* ---------- Bottom tab bar ---------- */
 .tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
-  display: grid; grid-template-columns: repeat(3, 1fr);
+  display: grid; grid-template-columns: repeat(4, 1fr);
   background: rgba(17, 20, 24, 0.96); backdrop-filter: blur(10px);
   border-top: 1px solid var(--border);
   padding-bottom: env(safe-area-inset-bottom);
@@ -60,7 +60,7 @@ main { max-width: 600px; margin: 0 auto; padding: 16px; }
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   height: var(--tabbar-h); color: var(--muted); text-decoration: none; font-size: 12px; font-weight: 600;
 }
-.tabbar a .ico { font-size: 20px; line-height: 1; }
+.tabbar a .ico { width: 22px; height: 22px; }
 .tabbar a[aria-current="true"] { color: var(--accent); }
 
 /* ---------- Cards, fields, buttons ---------- */

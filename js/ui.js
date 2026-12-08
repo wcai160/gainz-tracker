@@ -116,7 +116,10 @@ export function uid() {
 
 // ---------- Screens ----------
 const VIEWS = ['config', 'auth', 'today', 'history', 'workout', 'progress', 'settings', 'exercise-edit', 'groups'];
-const TAB_FOR_VIEW = { today: 'today', history: 'history', workout: 'history', progress: 'progress' };
+const TAB_FOR_VIEW = {
+  today: 'today', history: 'history', workout: 'history', progress: 'progress',
+  settings: 'exercises', 'exercise-edit': 'exercises', groups: 'exercises',
+};
 
 export function show(view, { title = 'Gainz', back = null, action = null, tabs = true } = {}) {
   for (const v of VIEWS) $(`#view-${v}`).hidden = v !== view;
@@ -142,7 +145,6 @@ export function show(view, { title = 'Gainz', back = null, action = null, tabs =
   window.scrollTo(0, 0);
 }
 
-export const SETTINGS_ACTION = { label: '⚙︎', aria: 'Settings', onClick: () => { location.hash = '#/settings'; } };
 
 // ---------- Bottom sheet (modal) ----------
 // Returns a close() function. content is a Node; actions are optional footer buttons.

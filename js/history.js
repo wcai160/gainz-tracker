@@ -1,5 +1,5 @@
 // History tab: submitted workouts, a detail view, and editing.
-import { fill, el, $, show, toast, showError, dayLabel, fmtSet, fmtDuration, fmtTime, SETTINGS_ACTION } from './ui.js';
+import { fill, el, $, show, toast, showError, dayLabel, fmtSet, fmtDuration, fmtTime } from './ui.js';
 import * as db from './db.js';
 import { formFromWorkout, renderWorkoutForm, validateForm, saveAsTemplate, clearLastPerformance } from './workout-form.js';
 import { repeatIntoToday } from './today.js';
@@ -20,7 +20,7 @@ function dayInfoText(w) {
 
 // ---------- List ----------
 export async function openHistory() {
-  show('history', { title: 'History', action: SETTINGS_ACTION });
+  show('history', { title: 'History' });
   const root = $('#history-root');
   await db.loadCore();
   // Always refresh on open so a workout submitted from Today shows up right away.

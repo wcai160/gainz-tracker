@@ -1,5 +1,5 @@
 // Progress tab: per-exercise chart + records, and a bodyweight trend.
-import { fill, el, $, show, showError, fmtNum, fmtSet, shortDate, dayLabel, exerciseSelect, SETTINGS_ACTION } from './ui.js';
+import { fill, el, $, show, showError, fmtNum, fmtSet, shortDate, dayLabel, exerciseSelect } from './ui.js';
 import * as db from './db.js';
 
 const charts = [];
@@ -41,7 +41,7 @@ function lineChart(canvas, labels, values, unit) {
 }
 
 export async function openProgress() {
-  show('progress', { title: 'Progress', action: SETTINGS_ACTION });
+  show('progress', { title: 'Progress' });
   destroyCharts();
   const root = $('#progress-root');
   fill(root, el('p', { class: 'muted' }, 'Loading…'));

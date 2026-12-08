@@ -1,5 +1,5 @@
 // Today tab: start a workout, fill in the form (autosaved as a draft), submit it.
-import { fill, el, $, show, toast, showError, debounce, fmtTime, SETTINGS_ACTION } from './ui.js';
+import { fill, el, $, show, toast, showError, debounce, fmtTime } from './ui.js';
 import * as db from './db.js';
 import {
   emptyForm, renderWorkoutForm, validateForm, applyPlan, rememberLabels, saveAsTemplate, clearLastPerformance,
@@ -62,7 +62,7 @@ function setSaveState(s) {
 
 // ---------- Screen ----------
 export async function openToday() {
-  show('today', { title: 'Today', action: SETTINGS_ACTION });
+  show('today', { title: 'Today' });
   const root = $('#today-root');
   fill(root, el('p', { class: 'muted' }, 'Loading…'));
   await db.loadCore();
