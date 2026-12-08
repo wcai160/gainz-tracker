@@ -160,7 +160,7 @@ export function renderWorkoutForm(root, form, opts) {
       field('Sleep (hours)', el('input', { type: 'text', inputmode: 'decimal', value: form.sleep_hours, placeholder: '—', oninput: bind('sleep_hours', refreshSummary) })),
     ),
     el('div', { class: 'field' }, el('span', { class: 'label' }, 'Energy'), energyBtns),
-    field('Workout notes', el('textarea', { rows: 2, placeholder: 'How did it go?', value: form.notes, oninput: bind('notes') })),
+    field('Workout notes', el('textarea', { rows: 2, placeholder: 'How do you feel? How did the workout go?', value: form.notes, oninput: bind('notes') })),
   );
   dayInfo.addEventListener('toggle', () => { opts.dayInfoOpen = dayInfo.open; });
 
