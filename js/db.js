@@ -229,7 +229,7 @@ export async function lastPerformance(exerciseIds) {
   const result = new Map();
   if (!exerciseIds.length) return result;
   const rows = check(await sb.from('sets')
-    .select('exercise_id, entry_id, set_number, weight, weight_label, reps, performed_at')
+    .select('exercise_id, entry_id, set_number, weight, weight_label, reps, effort, performed_at')
     .in('exercise_id', exerciseIds).not('entry_id', 'is', null)
     .order('performed_at', { ascending: false }).limit(500));
   const latestEntry = new Map();

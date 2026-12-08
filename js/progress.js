@@ -44,6 +44,18 @@ function dateTicks(minT, maxT) {
 }
 function startOfDay(t) { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); }
 
+// Split long text into lines for the chart tooltip (it doesn't wrap on its own).
+function wrapText(text, width) {
+  const lines = [];
+  let line = '';
+  for (const word of text.split(/\s+/)) {
+    if (line && (line + ' ' + word).length > width) { lines.push(line); line = word; } else line = line ? `${line} ${word}` : word;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+// points: [{ t, y, title, label (string or lines), footer? (lines) }]
 function timeChart(canvas, points) {
   const start = rangeStart();
   const minT = start ?? points[0].t;
@@ -76,7 +88,13 @@ function timeChart(canvas, points) {
           callbacks: {
             title: (items) => points[items[0].dataIndex].title,
             label: (item) => points[item.dataIndex].label,
+            footer: (items) => points[items[0].dataIndex].footer || [],
           },
+          footerFont: { weight: 'normal', style: 'italic' },
+          footerColor: '#c9d1db',
+          footerMarginTop: 8,
+          bodySpacing: 3,
+          padding: 10,
         },
       },
       scales: {
@@ -170,7 +188,24 @@ async function renderExercise(box, exerciseId, chosenLabel = null) {
     if (!best || Number(s.weight) > Number(best.weight) || (Number(s.weight) === Number(best.weight) && s.reps > best.reps)) byDay.set(s.performed_on, s);
   }
   const days = [...byDay.keys()].sort();
-  const points = days.map((d) => ({ t: parseLocalDate(d).getTime(), y: Number(byDay.get(d).weight), title: dayLabel(d), label: fmtSet(byDay.get(d)) }));
+  // Tooltip: every set logged that day (this unit), with effort, plus that day's notes.
+  const setsByDay = new Map();
+  for (const s of same) {
+    if (!byDay.has(s.performed_on)) continue;
+    if (!setsByDay.has(s.performed_on)) setsByDay.set(s.performed_on, []);
+    setsByDay.get(s.performed_on).push(s);
+  }
+  const points = days.map((d) => {
+    const daySets = setsByDay.get(d).slice().sort((a, b) => a.workout_id - b.workout_id || (a.set_number || 0) - (b.set_number || 0));
+    const notes = [...new Set(daySets.map((s) => (s.notes || '').trim()).filter(Boolean))];
+    return {
+      t: parseLocalDate(d).getTime(),
+      y: Number(byDay.get(d).weight),
+      title: `${dayLabel(d)} · ${daySets.length} set${daySets.length === 1 ? '' : 's'}`,
+      label: daySets.map((s, i) => `${i + 1}.  ${fmtSet(s)}${s.effort ? `  ·  E${s.effort}` : ''}`),
+      footer: notes.flatMap((n) => wrapText(`“${n}”`, 34)),
+    };
+  });
 
   // Records.
   const heaviest = numeric.reduce((best, s) => (!best || Number(s.weight) > Number(best.weight) || (Number(s.weight) === Number(best.weight) && s.reps > best.reps) ? s : best), null);
@@ -207,7 +242,7 @@ async function renderExercise(box, exerciseId, chosenLabel = null) {
     ),
     el('section', { class: 'card' },
       el('h2', {}, `Weight over time${label ? ` (${label})` : ''}`),
-      el('p', { class: 'muted small chart-note' }, 'Heaviest set on each date'),
+      el('p', { class: 'muted small chart-note' }, 'Heaviest set on each date. Tap a point to see every set.'),
       days.length >= 2
         ? el('div', { class: 'chart-wrap' }, canvas)
         : el('p', { class: 'muted small' }, days.length ? 'Only one workout in this range. Try a longer range.'

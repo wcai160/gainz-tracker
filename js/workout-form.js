@@ -127,6 +127,18 @@ export async function applyPlan(form, plan, mode) {
 
 // ---------- Rendering ----------
 // Renders the whole form into root. opts: { onChange(), actions: Node, title }
+// Lifts folded shut on the form (by entry key; lasts until the page reloads).
+const collapsedLifts = new Set();
+
+function liftSummary(entry) {
+  const done = entry.sets.filter((s) => String(s.reps).trim() !== '');
+  if (!done.length) return entry.sets.length ? `${entry.sets.length} set${entry.sets.length === 1 ? '' : 's'}, not filled in` : 'No sets';
+  const num = (v) => (String(v).trim() === '' || Number.isNaN(Number(v)) ? -Infinity : Number(v));
+  const top = done.reduce((b, s) => (num(s.weight) > num(b.weight) ? s : b));
+  const topText = String(top.weight).trim() ? `${top.weight}${top.weight_label ? ` ${top.weight_label}` : ''} × ${top.reps}` : `${top.reps} reps`;
+  return `${done.length} set${done.length === 1 ? '' : 's'} · top ${topText}`;
+}
+
 export function renderWorkoutForm(root, form, opts) {
   const changed = () => opts.onChange?.();
   const rerender = () => renderWorkoutForm(root, form, opts);
@@ -194,7 +206,7 @@ export function renderWorkoutForm(root, form, opts) {
       const lp = m.get(ex.id);
       if (!lp?.sets?.length) { lastLine.textContent = 'First time logging this lift'; return; }
       const when = lp.performed_at ? shortDate(localDateISO(new Date(lp.performed_at))) : '';
-      lastLine.textContent = `Last${when ? ` (${when})` : ''}: ${lp.sets.map(fmtSet).join(', ')}`;
+      lastLine.textContent = `Last${when ? ` (${when})` : ''}: ${lp.sets.map((x) => `${fmtSet(x)}${x.effort ? ` E${x.effort}` : ''}`).join(', ')}`;
     });
 
     // Setup notes: saved on the exercise itself (shown every time you pick it).
@@ -211,20 +223,50 @@ export function renderWorkoutForm(root, form, opts) {
     renderPhotos(photosRow, ex.id);
 
     const setsBox = el('div', { class: 'sets' });
+    // Once a lift is underway, sets go in order: highlight the first set not done yet.
+    const refreshCurrent = () => {
+      const started = entry.sets.some((x) => x.logged_at);
+      const next = started ? entry.sets.findIndex((x) => !x.logged_at) : -1;
+      [...setsBox.children].forEach((row, i) => {
+        row.classList.toggle('current', i === next);
+        row.classList.toggle('done', Boolean(entry.sets[i]?.logged_at));
+      });
+    };
     const renderSets = () => {
-      fill(setsBox, ...entry.sets.map((s, i) => setRow(entry, s, i, renderSets)));
+      fill(setsBox, ...entry.sets.map((s, i) => setRow(entry, s, i, renderSets, refreshCurrent)));
+      refreshCurrent();
     };
     renderSets();
 
+    // Collapsible: tap the name to fold the card down to a one-line summary.
+    const summary = el('span', { class: 'lift-summary muted small' });
+    const body = el('div', { class: 'lift-body' });
+    const toggle = el('button', { type: 'button', class: 'lift-toggle' },
+      el('span', { class: 'chev', 'aria-hidden': 'true' }), el('span', { class: 'lift-name' }, ex.name), summary);
+    const applyCollapsed = () => {
+      const collapsed = collapsedLifts.has(entry.key);
+      card.classList.toggle('collapsed', collapsed);
+      body.hidden = collapsed;
+      toggle.setAttribute('aria-expanded', String(!collapsed));
+      summary.textContent = collapsed ? liftSummary(entry) : '';
+    };
+    toggle.addEventListener('click', () => {
+      if (collapsedLifts.has(entry.key)) collapsedLifts.delete(entry.key); else collapsedLifts.add(entry.key);
+      applyCollapsed();
+    });
+
     card.append(
       el('div', { class: 'lift-head' },
-        el('h3', {}, ex.name),
+        toggle,
         el('div', { class: 'lift-tools' },
           idx > 0 ? el('button', { type: 'button', class: 'icon-sm', 'aria-label': 'Move up', onclick: () => move(idx, -1) }, '↑') : null,
           idx < form.entries.length - 1 ? el('button', { type: 'button', class: 'icon-sm', 'aria-label': 'Move down', onclick: () => move(idx, 1) }, '↓') : null,
           el('button', { type: 'button', class: 'icon-sm danger', 'aria-label': `Remove ${ex.name}`, onclick: () => removeLift(idx) }, '×'),
         ),
       ),
+      body,
+    );
+    body.append(
       lastLine,
       el('label', { class: 'setup-wrap' }, el('span', { class: 'label' }, 'Setup (remembered for next time) ', setupStatus), setup),
       photosRow,
@@ -244,11 +286,12 @@ export function renderWorkoutForm(root, form, opts) {
         oninput: (e) => { entry.notes = e.target.value; changed(); },
       }),
     );
+    applyCollapsed();
     return card;
   }
 
-  function setRow(entry, s, i, renderSets) {
-    const touch = () => { if (!s.logged_at) s.logged_at = new Date().toISOString(); };
+  function setRow(entry, s, i, renderSets, refreshCurrent) {
+    const touch = () => { if (!s.logged_at) { s.logged_at = new Date().toISOString(); refreshCurrent(); } };
     const effortBtn = el('button', {
       type: 'button', class: 'effort-cycle', dataset: { e: s.effort || '' }, 'aria-label': `Effort ${s.effort || 'not set'}`,
       onclick: (e) => {
@@ -256,12 +299,17 @@ export function renderWorkoutForm(root, form, opts) {
         e.currentTarget.dataset.e = s.effort || '';
         e.currentTarget.textContent = s.effort ? `E${s.effort}` : 'E–';
         e.currentTarget.setAttribute('aria-label', `Effort ${s.effort || 'not set'}`);
+        if (s.effort) touch();
         changed();
       },
     }, s.effort ? `E${s.effort}` : 'E–');
 
     return el('div', { class: 'set-row' },
-      el('span', { class: 'set-num' }, String(i + 1)),
+      // Tap the number to mark a set done (or not) without changing its numbers.
+      el('button', {
+        type: 'button', class: 'set-num set-check', 'aria-label': `Set ${i + 1}: mark done`,
+        onclick: () => { s.logged_at = s.logged_at ? null : new Date().toISOString(); refreshCurrent(); changed(); },
+      }, el('span', { class: 'n' }, String(i + 1)), el('span', { class: 'ok', 'aria-hidden': 'true' }, '✓')),
       el('input', {
         class: 'w', type: 'text', inputmode: 'decimal', placeholder: 'wt', value: s.weight, 'aria-label': `Set ${i + 1} weight`,
         oninput: (e) => { s.weight = e.target.value; touch(); changed(); },
