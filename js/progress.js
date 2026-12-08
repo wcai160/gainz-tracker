@@ -1,5 +1,5 @@
 // Progress tab: per-exercise chart + records, and a bodyweight trend.
-import { fill, el, $, show, showError, fmtNum, fmtSet, shortDate, dayLabel, parseLocalDate, exerciseSelect } from './ui.js';
+import { fill, el, $, show, showError, fmtNum, fmtSet, effortSymbol, shortDate, dayLabel, parseLocalDate, exerciseSelect } from './ui.js';
 import * as db from './db.js';
 
 const charts = [];
@@ -202,7 +202,7 @@ async function renderExercise(box, exerciseId, chosenLabel = null) {
       t: parseLocalDate(d).getTime(),
       y: Number(byDay.get(d).weight),
       title: `${dayLabel(d)} · ${daySets.length} set${daySets.length === 1 ? '' : 's'}`,
-      label: daySets.map((s, i) => `${i + 1}.  ${fmtSet(s)}${s.effort ? `  ·  E${s.effort}` : ''}`),
+      label: daySets.map((s, i) => `${i + 1}.  ${fmtSet(s)}${s.effort ? `   ${effortSymbol(s.effort)}` : ''}`),
       footer: notes.flatMap((n) => wrapText(`“${n}”`, 34)),
     };
   });

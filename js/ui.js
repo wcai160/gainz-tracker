@@ -62,6 +62,11 @@ export function fmtWeight(weight, label) {
   return [w, label || ''].filter(Boolean).join(' ') || '—';
 }
 
+// Effort per set: 1 = − (easier than expected), 2 = = (as expected), 3 = + (hard).
+// Older entries logged on the 1–4 scale show 4 as +.
+export function effortSymbol(e) { return e ? (e === 1 ? '−' : e === 2 ? '=' : '+') : ''; }
+export function effortName(e) { return e ? (e === 1 ? 'easy' : e === 2 ? 'as expected' : 'hard') : 'not set'; }
+
 export function fmtSet(s) {
   return `${fmtWeight(s.weight, s.weight_label)} × ${s.reps}`;
 }

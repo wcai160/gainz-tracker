@@ -1,7 +1,7 @@
 // The workout form: day info + lifts, each with indented set rows.
 // Used by the Today tab (as an autosaved draft) and by History (editing a submitted workout).
 import {
-  fill, el, $, $$, toast, showError, fmtNum, fmtSet, localDateISO, shortDate, debounce, uid,
+  fill, el, $, $$, toast, showError, fmtNum, fmtSet, effortSymbol, effortName, localDateISO, shortDate, debounce, uid,
   pickExercise, viewPhoto, resizeImage, choose, openSheet,
 } from './ui.js';
 import * as db from './db.js';
@@ -40,7 +40,7 @@ function newSet(prev, ex) {
   return {
     key: uid(),
     weight: prev ? fmtNum(prev.weight) : '',
-    weight_label: prev?.weight_label || ex?.default_weight_label || 'lb',
+    weight_label: 'lb', // other weight schemes go in the exercise's setup notes
     reps: prev?.reps != null && prev.reps !== '' ? String(prev.reps) : '',
     effort: null,
     logged_at: null,
@@ -66,7 +66,7 @@ export function validateForm(form) {
       const where = `${ex.name}, set ${i + 1}`;
       if (!reps) { errors.push(`${where}: add reps or clear the set`); return; }
       if (!/^\d+$/.test(reps) || Number(reps) < 1 || Number(reps) > 999) { errors.push(`${where}: reps must be a whole number`); return; }
-      if (weight && (!isNum(weight) || Math.abs(Number(weight)) > 9999)) { errors.push(`${where}: weight must be a number (put words in the unit box)`); return; }
+      if (weight && (!isNum(weight) || Math.abs(Number(weight)) > 9999)) { errors.push(`${where}: weight must be a number (put words like “per side” in the setup notes)`); return; }
       sets.push({ ...s, weight, reps, weight_label: String(s.weight_label || '').trim() });
     });
     if (!sets.length) { droppedLifts += 1; continue; }
@@ -110,14 +110,9 @@ export async function applyPlan(form, plan, mode) {
     const ex = db.exerciseById(p.exercise_id);
     const prevSets = last.get(p.exercise_id)?.sets || [];
     const count = p.sets?.length || p.set_reps?.length || 1;
-    const sets = Array.from({ length: count }, (_, i) => {
-      const fromPlan = p.sets?.[i];
-      const prev = fromPlan || prevSets[i] || prevSets[prevSets.length - 1];
-      const s = newSet(prev, ex);
-      const reps = fromPlan ? fromPlan.reps : p.set_reps?.[i];
-      s.reps = reps != null && reps !== '' ? String(reps) : (fromPlan || p.set_reps ? '' : s.reps);
-      return s;
-    });
+    // Same number of sets as the plan, but blank: you fill in today's numbers
+    // (the "Last" line on the card shows what you did last time).
+    const sets = Array.from({ length: p.sets || p.set_reps ? count : Math.max(prevSets.length, 1) }, () => newSet(null, ex));
     return { key: uid(), exercise_id: p.exercise_id, notes: '', sets };
   });
   if (mode === 'replace') form.entries = entries;
@@ -206,7 +201,7 @@ export function renderWorkoutForm(root, form, opts) {
       const lp = m.get(ex.id);
       if (!lp?.sets?.length) { lastLine.textContent = 'First time logging this lift'; return; }
       const when = lp.performed_at ? shortDate(localDateISO(new Date(lp.performed_at))) : '';
-      lastLine.textContent = `Last${when ? ` (${when})` : ''}: ${lp.sets.map((x) => `${fmtSet(x)}${x.effort ? ` E${x.effort}` : ''}`).join(', ')}`;
+      lastLine.textContent = `Last${when ? ` (${when})` : ''}: ${lp.sets.map((x) => `${fmtSet(x)}${x.effort ? ` ${effortSymbol(x.effort)}` : ''}`).join(', ')}`;
     });
 
     // Setup notes: saved on the exercise itself (shown every time you pick it).
@@ -270,6 +265,8 @@ export function renderWorkoutForm(root, form, opts) {
       lastLine,
       el('label', { class: 'setup-wrap' }, el('span', { class: 'label' }, 'Setup (remembered for next time) ', setupStatus), setup),
       photosRow,
+      el('div', { class: 'set-head', 'aria-hidden': 'true' },
+        el('span', {}, 'Set'), el('span', {}, 'Weight (lb)'), el('span', {}, 'Reps'), el('span', {}, 'Effort'), el('span')),
       setsBox,
       el('div', { class: 'set-actions' },
         el('button', {
@@ -293,16 +290,17 @@ export function renderWorkoutForm(root, form, opts) {
   function setRow(entry, s, i, renderSets, refreshCurrent) {
     const touch = () => { if (!s.logged_at) { s.logged_at = new Date().toISOString(); refreshCurrent(); } };
     const effortBtn = el('button', {
-      type: 'button', class: 'effort-cycle', dataset: { e: s.effort || '' }, 'aria-label': `Effort ${s.effort || 'not set'}`,
+      type: 'button', class: 'effort-cycle', dataset: { e: s.effort || '' }, 'aria-label': `Set ${i + 1} effort: ${effortName(s.effort)}`,
       onclick: (e) => {
-        s.effort = s.effort == null ? 1 : (s.effort >= 4 ? null : s.effort + 1);
+        // Tap to cycle: (blank) → − easy → = as expected → + hard → (blank)
+        s.effort = s.effort == null ? 1 : (s.effort >= 3 ? null : s.effort + 1);
         e.currentTarget.dataset.e = s.effort || '';
-        e.currentTarget.textContent = s.effort ? `E${s.effort}` : 'E–';
-        e.currentTarget.setAttribute('aria-label', `Effort ${s.effort || 'not set'}`);
+        e.currentTarget.textContent = s.effort ? effortSymbol(s.effort) : '';
+        e.currentTarget.setAttribute('aria-label', `Set ${i + 1} effort: ${effortName(s.effort)}`);
         if (s.effort) touch();
         changed();
       },
-    }, s.effort ? `E${s.effort}` : 'E–');
+    }, s.effort ? effortSymbol(s.effort) : '');
 
     return el('div', { class: 'set-row' },
       // Tap the number to mark a set done (or not) without changing its numbers.
@@ -311,12 +309,8 @@ export function renderWorkoutForm(root, form, opts) {
         onclick: () => { s.logged_at = s.logged_at ? null : new Date().toISOString(); refreshCurrent(); changed(); },
       }, el('span', { class: 'n' }, String(i + 1)), el('span', { class: 'ok', 'aria-hidden': 'true' }, '✓')),
       el('input', {
-        class: 'w', type: 'text', inputmode: 'decimal', placeholder: 'wt', value: s.weight, 'aria-label': `Set ${i + 1} weight`,
+        class: 'w', type: 'text', inputmode: 'decimal', placeholder: 'lb', value: s.weight, 'aria-label': `Set ${i + 1} weight`,
         oninput: (e) => { s.weight = e.target.value; touch(); changed(); },
-      }),
-      el('input', {
-        class: 'lbl', type: 'text', list: 'weight-labels', placeholder: 'unit', value: s.weight_label, 'aria-label': `Set ${i + 1} unit`,
-        autocapitalize: 'off', oninput: (e) => { s.weight_label = e.target.value; changed(); },
       }),
       el('input', {
         class: 'reps', type: 'text', inputmode: 'numeric', placeholder: 'reps', value: s.reps, 'aria-label': `Set ${i + 1} reps`,
@@ -347,7 +341,8 @@ export function renderWorkoutForm(root, form, opts) {
 
   async function addLift(ex) {
     const last = (await getLastPerformance([ex.id])).get(ex.id);
-    const entry = { key: uid(), exercise_id: ex.id, notes: '', sets: [newSet(last?.sets?.[0], ex)] };
+    const count = Math.max(1, last?.sets?.length || 0);
+    const entry = { key: uid(), exercise_id: ex.id, notes: '', sets: Array.from({ length: count }, () => newSet(null, ex)) };
     form.entries.push(entry);
     changed(); rerender();
     root.querySelector(`[data-key="${entry.key}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });

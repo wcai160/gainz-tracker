@@ -162,7 +162,7 @@ textarea.setup { min-height: 40px; font-size: 15px; padding: 8px 10px; }
 
 /* Sets: indented lines under the lift */
 .sets { margin-left: 6px; padding-left: 8px; border-left: 2px solid var(--border); }
-.set-row { display: grid; grid-template-columns: 22px .75fr 1.75fr .6fr 38px 28px; gap: 5px; align-items: center; margin-bottom: 6px; }
+.set-row { display: grid; grid-template-columns: 26px 1.3fr 1fr 52px 30px; gap: 5px; align-items: center; margin-bottom: 6px; }
 .set-row input { min-height: 42px; padding: 8px 4px; text-align: center; font-size: 16px; min-width: 0; }
 .set-row input.lbl { text-align: left; padding-left: 8px; }
 .set-num { color: var(--muted); font-size: 13px; text-align: center; }
@@ -175,7 +175,9 @@ textarea.setup { min-height: 40px; font-size: 15px; padding: 8px 10px; }
 .set-row.current .set-check { color: var(--accent); font-weight: 700; }
 .times { color: var(--muted); text-align: center; font-size: 14px; }
 .set-row .icon-sm { width: 28px; height: 32px; justify-self: end; }
-.effort-cycle { height: 42px; border: 1px solid var(--border); background: var(--surface-2); border-radius: 9px; color: var(--muted); font-size: 13px; font-weight: 700; padding: 0; }
+.effort-cycle { height: 42px; border: 1px solid var(--border); background: var(--surface-2); border-radius: 9px; color: var(--muted); font-size: 22px; font-weight: 700; line-height: 1; padding: 0; }
+.set-head { display: grid; grid-template-columns: 26px 1.3fr 1fr 52px 30px; gap: 5px; margin: 0 0 4px 16px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); text-align: center; }
+.effort-tag { font-size: 15px; font-weight: 700; min-width: 26px; text-align: center; }
 .effort-cycle[data-e="1"] { color: var(--text); border-color: #3f6f52; }
 .effort-cycle[data-e="2"] { color: var(--text); border-color: #4a9a68; background: #1f3a2b; }
 .effort-cycle[data-e="3"] { color: var(--accent-text); background: #6fd394; border-color: #6fd394; }
@@ -257,5 +259,5 @@ textarea.setup { min-height: 40px; font-size: 15px; padding: 8px 10px; }
 #toast.error { background: var(--danger); color: #fff; border-radius: 16px; }
 
 @media (max-width: 360px) {
-  .set-row { grid-template-columns: 18px .75fr 1.6fr .6fr 34px 26px; gap: 3px; }
+  .set-row, .set-head { grid-template-columns: 24px 1.3fr 1fr 48px 28px; gap: 3px; }
 }

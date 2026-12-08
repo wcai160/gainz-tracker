@@ -57,7 +57,6 @@ export async function openExerciseEdit(id) {
   const chosen = new Set(ex?.groupIds || []);
   const name = el('input', { type: 'text', maxlength: '80', required: true, value: ex?.name || '', placeholder: 'e.g. Hack Squat' });
   const notes = el('textarea', { rows: 3, value: ex?.notes || '', placeholder: 'Seat height, pin position, grip…' });
-  const unit = el('input', { type: 'text', list: 'weight-labels', maxlength: '30', value: ex?.default_weight_label || 'lb', autocapitalize: 'off' });
   const msg = el('div', { class: 'msg' });
   const chips = el('div', { class: 'chips' });
 
@@ -112,7 +111,6 @@ export async function openExerciseEdit(id) {
     el('label', { class: 'field' }, el('span', {}, 'Name'), name),
     el('div', { class: 'field' }, el('span', { class: 'label' }, 'Muscle groups'), chips),
     el('label', { class: 'field' }, el('span', {}, 'Setup notes (shown every time you log it)'), notes),
-    el('label', { class: 'field' }, el('span', {}, 'Default unit (e.g. lb, lb per side, pin #)'), unit),
     el('div', { class: 'field' }, el('span', { class: 'label' }, 'Photos (machine setup, optional)'), photos),
     el('button', { type: 'submit', class: 'btn btn-primary' }, 'Save'),
     ex ? el('button', { type: 'button', class: 'btn btn-danger', onclick: remove }, 'Delete exercise') : null,
@@ -127,7 +125,6 @@ export async function openExerciseEdit(id) {
     const fields = {
       name: name.value.trim().replace(/\s+/g, ' '),
       notes: notes.value.trim() || null,
-      default_weight_label: unit.value.trim() || null,
     };
     if (!fields.name) return;
     msg.textContent = '';

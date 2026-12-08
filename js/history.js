@@ -1,5 +1,5 @@
 // History tab: submitted workouts, a detail view, and editing.
-import { fill, el, $, show, toast, showError, dayLabel, fmtSet, fmtDuration, fmtTime } from './ui.js';
+import { fill, el, $, show, toast, showError, dayLabel, fmtSet, effortSymbol, fmtDuration, fmtTime } from './ui.js';
 import * as db from './db.js';
 import { formFromWorkout, renderWorkoutForm, validateForm, saveAsTemplate, clearLastPerformance } from './workout-form.js';
 import { repeatIntoToday } from './today.js';
@@ -120,7 +120,7 @@ export async function openWorkout(id) {
         el('div', { class: 'sets-readonly' }, e.sets.map((s) => el('div', { class: 'set-line' },
           el('span', { class: 'set-num' }, String(s.set_number || '')),
           el('span', {}, fmtSet(s)),
-          s.effort ? el('span', { class: 'tag' }, `E${s.effort}`) : null,
+          s.effort ? el('span', { class: 'tag effort-tag', dataset: { e: s.effort } }, effortSymbol(s.effort)) : null,
         ))),
       );
     }),
