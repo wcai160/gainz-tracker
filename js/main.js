@@ -2,7 +2,7 @@
 import { el, $, show, toast, showError } from './ui.js';
 import * as db from './db.js';
 import { openToday, flushDraft, resetToday } from './today.js';
-import { openHistory, openWorkout, openWorkoutEdit, resetHistory } from './history.js';
+import { openHistory, openHistoryHome, openCalendar, openWorkout, openWorkoutEdit, resetHistory } from './history.js';
 import { openProgress } from './progress.js';
 import { openSettings, openExerciseEdit, openGroups } from './settings.js';
 
@@ -21,7 +21,9 @@ async function route() {
     const h = location.hash || '#/today';
     let m;
     if (h === '#/today') return await openToday();
-    if (h === '#/history') return await openHistory();
+    if (h === '#/history') return await openHistoryHome();
+    if (h === '#/history/list') return await openHistory();
+    if ((m = h.match(/^#\/history\/calendar(?:\/([\d-]+))?$/))) return await openCalendar(m[1] || '');
     if ((m = h.match(/^#\/history\/(\d+)$/))) return await openWorkout(Number(m[1]));
     if ((m = h.match(/^#\/history\/(\d+)\/edit$/))) return await openWorkoutEdit(Number(m[1]));
     if (h === '#/progress') return await openProgress();
@@ -92,6 +94,7 @@ async function init() {
   $('#signup-btn').addEventListener('click', handleSignup);
   window.addEventListener('hashchange', () => { flushDraft(); route(); });
   window.addEventListener('gainz:labels-changed', refreshWeightLabels);
+  window.addEventListener('gainz:workouts-changed', resetHistory);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushDraft(); });
 
   if (!isConfigured()) return route();

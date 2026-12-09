@@ -19,7 +19,9 @@ export async function openSettings() {
     },
       el('div', {},
         el('div', {}, ex.name),
-        ex.groupIds.length ? el('div', { class: 'tags' }, db.orderedGroupIds(ex.groupIds).map((id) => el('span', { class: 'tag' }, db.groupName(id)))) : null,
+        ex.groupIds.length || db.isActivity(ex) ? el('div', { class: 'tags' },
+          db.isActivity(ex) ? el('span', { class: 'tag tag-activity' }, 'Activity') : null,
+          db.orderedGroupIds(ex.groupIds).map((id) => el('span', { class: 'tag' }, db.groupName(id)))) : null,
       ),
       el('span', { class: 'chev' }, '›'),
     ))) : el('p', { class: 'muted small' }, q ? 'No matches.' : 'No exercises yet.'));
@@ -74,6 +76,16 @@ export async function openExerciseEdit(id) {
   const notes = el('textarea', { rows: 3, value: ex?.notes || '', placeholder: 'Seat height, pin position, grip…' });
   const msg = el('div', { class: 'msg' });
   const chips = el('div', { class: 'chips' });
+  let kind = ex?.kind || 'lift';
+  const kindRow = el('div', { class: 'chips kind-chips', role: 'group', 'aria-label': 'Type' });
+  const renderKind = () => {
+    fill(kindRow, [['lift', 'Lift', 'sets of weight × reps'], ['activity', 'Activity', 'minutes + effort']].map(([value, label, hint]) => el('button', {
+      type: 'button', class: `chip ${value === 'activity' ? 'chip-activity' : ''}`, 'aria-pressed': String(kind === value),
+      onclick: () => { kind = value; renderKind(); },
+    }, label, el('span', { class: 'chip-hint' }, ` · ${hint}`))));
+    photosField.hidden = kind === 'activity';
+    notes.placeholder = kind === 'activity' ? 'Where, who with…' : 'Seat height, pin position, grip…';
+  };
 
   const renderChips = () => fill(chips, 
     ...db.state.muscleGroups.map((g) => el('button', {
@@ -122,11 +134,14 @@ export async function openExerciseEdit(id) {
     );
   }
 
+  const photosField = el('div', { class: 'field' }, el('span', { class: 'label' }, 'Photos (machine setup, optional)'), photos);
+  renderKind();
   const form = el('form', { class: 'card', autocomplete: 'off' },
     el('label', { class: 'field' }, el('span', {}, 'Name'), name),
+    el('div', { class: 'field' }, el('span', { class: 'label' }, 'Type'), kindRow),
     el('div', { class: 'field' }, el('span', { class: 'label' }, 'Muscle groups'), chips),
     el('label', { class: 'field' }, el('span', {}, 'Setup notes (shown every time you log it)'), notes),
-    el('div', { class: 'field' }, el('span', { class: 'label' }, 'Photos (machine setup, optional)'), photos),
+    photosField,
     el('button', { type: 'submit', class: 'btn btn-primary' }, 'Save'),
     ex ? el('button', { type: 'button', class: 'btn btn-danger', onclick: remove }, 'Delete exercise') : null,
     msg,
@@ -140,6 +155,7 @@ export async function openExerciseEdit(id) {
     const fields = {
       name: name.value.trim().replace(/\s+/g, ' '),
       notes: notes.value.trim() || null,
+      kind,
     };
     if (!fields.name) return;
     msg.textContent = '';

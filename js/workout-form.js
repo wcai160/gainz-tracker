@@ -7,15 +7,17 @@ import {
 import * as db from './db.js';
 
 // ---------- Form data ----------
-// form = { performed_on, bodyweight, energy, sleep_hours, notes,
-//          entries: [{ key, exercise_id, notes, sets: [{ key, weight, weight_label, reps, effort, logged_at }] }] }
+// form = { performed_on, title, bodyweight, energy, sleep_hours, notes,
+//          entries: [{ key, exercise_id, notes, duration_min, effort,     <- minutes/effort: activities only
+//                      sets: [{ key, weight, weight_label, reps, effort, logged_at }] }] }  <- sets: lifts only
 export function emptyForm() {
-  return { performed_on: localDateISO(), bodyweight: '', energy: null, sleep_hours: '', notes: '', entries: [] };
+  return { performed_on: localDateISO(), title: '', bodyweight: '', energy: null, sleep_hours: '', notes: '', entries: [] };
 }
 
 export function formFromWorkout(w) {
   return {
     performed_on: w.performed_on,
+    title: w.title || '',
     bodyweight: fmtNum(w.bodyweight),
     energy: w.energy,
     sleep_hours: fmtNum(w.sleep_hours),
@@ -24,6 +26,8 @@ export function formFromWorkout(w) {
       key: uid(),
       exercise_id: e.exercise_id,
       notes: e.notes || '',
+      duration_min: e.duration_min != null ? String(e.duration_min) : '',
+      effort: e.effort ?? null,
       sets: e.sets.map((s) => ({
         key: uid(), weight: fmtNum(s.weight), weight_label: s.weight_label || '', reps: String(s.reps),
         effort: s.effort, logged_at: s.performed_at,
@@ -58,6 +62,14 @@ export function validateForm(form) {
   for (const e of form.entries) {
     const ex = db.exerciseById(e.exercise_id);
     if (!ex) { droppedLifts += 1; continue; }
+    if (db.isActivity(ex)) {
+      // Activities: minutes and/or effort and/or a note; no sets.
+      const mins = String(e.duration_min ?? '').trim();
+      if (!mins && !e.effort && !String(e.notes || '').trim()) { droppedLifts += 1; continue; }
+      if (mins && (!/^\d+$/.test(mins) || Number(mins) < 1 || Number(mins) > 1440)) { errors.push(`${ex.name}: minutes must be a whole number`); continue; }
+      entries.push({ ...e, duration_min: mins, sets: [] });
+      continue;
+    }
     const sets = [];
     e.sets.forEach((s, i) => {
       const weight = String(s.weight ?? '').trim();
@@ -70,7 +82,7 @@ export function validateForm(form) {
       sets.push({ ...s, weight, reps, weight_label: String(s.weight_label || '').trim() });
     });
     if (!sets.length) { droppedLifts += 1; continue; }
-    entries.push({ ...e, sets });
+    entries.push({ ...e, sets, duration_min: '', effort: null });
   }
   const bw = String(form.bodyweight ?? '').trim();
   if (bw && (!isNum(bw) || Number(bw) <= 0 || Number(bw) >= 1000)) errors.push('Bodyweight must be a number');
@@ -78,7 +90,7 @@ export function validateForm(form) {
   if (sleep && (!isNum(sleep) || Number(sleep) < 0 || Number(sleep) > 24)) errors.push('Sleep must be 0–24 hours');
 
   return {
-    form: { ...form, bodyweight: bw, sleep_hours: sleep, entries },
+    form: { ...form, title: String(form.title || '').trim().slice(0, 60), bodyweight: bw, sleep_hours: sleep, entries },
     droppedSets, droppedLifts, errors,
   };
 }
@@ -86,7 +98,7 @@ export function validateForm(form) {
 // ---------- Last-performance cache ----------
 const lastPerfCache = new Map(); // exercise_id -> {sets, performed_at} | null
 
-export function clearLastPerformance() { lastPerfCache.clear(); }
+export function clearLastPerformance() { lastPerfCache.clear(); lastActCache.clear(); }
 
 async function getLastPerformance(ids) {
   const missing = ids.filter((id) => !lastPerfCache.has(id));
@@ -101,6 +113,14 @@ async function getLastPerformance(ids) {
   return new Map(ids.map((id) => [id, lastPerfCache.get(id) || null]));
 }
 
+const lastActCache = new Map(); // exercise_id -> {duration_min, effort, performed_on} | null
+async function getLastActivity(id) {
+  if (!lastActCache.has(id)) {
+    try { lastActCache.set(id, (await db.lastActivity([id])).get(id) || null); } catch (err) { console.warn(err); return null; }
+  }
+  return lastActCache.get(id);
+}
+
 // Add lifts from a plan (saved workout or a past workout).
 // plan: [{ exercise_id, set_reps?: [reps...], sets?: [{weight, weight_label, reps}] }]
 export async function applyPlan(form, plan, mode) {
@@ -112,8 +132,9 @@ export async function applyPlan(form, plan, mode) {
     const count = p.sets?.length || p.set_reps?.length || 1;
     // Same number of sets as the plan, but blank: you fill in today's numbers
     // (the "Last" line on the card shows what you did last time).
-    const sets = Array.from({ length: p.sets || p.set_reps ? count : Math.max(prevSets.length, 1) }, () => newSet(null, ex));
-    return { key: uid(), exercise_id: p.exercise_id, notes: '', sets };
+    const sets = db.isActivity(ex) ? []
+      : Array.from({ length: p.sets || p.set_reps ? count : Math.max(prevSets.length, 1) }, () => newSet(null, ex));
+    return { key: uid(), exercise_id: p.exercise_id, notes: '', duration_min: '', effort: null, sets };
   });
   if (mode === 'replace') form.entries = entries;
   else form.entries.push(...entries);
@@ -126,6 +147,10 @@ export async function applyPlan(form, plan, mode) {
 const collapsedLifts = new Set();
 
 function liftSummary(entry) {
+  if (db.isActivity(db.exerciseById(entry.exercise_id))) {
+    const bits = [String(entry.duration_min || '').trim() ? `${entry.duration_min} min` : null, entry.effort ? effortSymbol(entry.effort) : null].filter(Boolean);
+    return bits.join(' · ') || 'Not filled in';
+  }
   const done = entry.sets.filter((s) => String(s.reps).trim() !== '');
   if (!done.length) return entry.sets.length ? `${entry.sets.length} set${entry.sets.length === 1 ? '' : 's'}, not filled in` : 'No sets';
   const num = (v) => (String(v).trim() === '' || Number.isNaN(Number(v)) ? -Infinity : Number(v));
@@ -171,16 +196,20 @@ export function renderWorkoutForm(root, form, opts) {
   );
   dayInfo.addEventListener('toggle', () => { opts.dayInfoOpen = dayInfo.open; });
 
+  const titleField = el('label', { class: 'field workout-title' }, el('span', {}, 'Name (optional)'),
+    el('input', { type: 'text', maxlength: '60', value: form.title || '', placeholder: 'e.g. Push day, Tennis', oninput: bind('title') }));
+
   const liftCards = form.entries.map((entry, idx) => liftCard(entry, idx));
 
   const addRow = el('div', { class: 'add-lift-row' },
-    el('button', { type: 'button', class: 'btn btn-primary', onclick: openAddLift }, '+ Add lift'),
+    el('button', { type: 'button', class: 'btn btn-primary', onclick: openAddLift }, '+ Add exercise'),
     el('button', { type: 'button', class: 'btn', onclick: () => openLoadSaved() }, 'Load saved'),
   );
 
   fill(root, 
+    titleField,
     dayInfo,
-    form.entries.length ? null : el('p', { class: 'empty small' }, 'No lifts yet. Add one, or load a saved workout.'),
+    form.entries.length ? null : el('p', { class: 'empty small' }, 'Nothing added yet. Add a lift or activity, or load a saved workout.'),
     ...liftCards,
     addRow,
     opts.actions || null,
@@ -196,8 +225,16 @@ export function renderWorkoutForm(root, form, opts) {
       return card;
     }
 
+    const activity = db.isActivity(ex);
+    if (activity) card.classList.add('activity');
     const lastLine = el('div', { class: 'last-line muted small' });
-    getLastPerformance([ex.id]).then((m) => {
+    if (activity) {
+      getLastActivity(ex.id).then((la) => {
+        if (!la) { lastLine.textContent = 'First time logging this'; return; }
+        const bits = [la.duration_min ? `${la.duration_min} min` : null, la.effort ? `effort ${effortSymbol(la.effort)}` : null].filter(Boolean);
+        lastLine.textContent = `Last (${shortDate(la.performed_on)})${bits.length ? `: ${bits.join(', ')}` : ''}`;
+      });
+    } else getLastPerformance([ex.id]).then((m) => {
       const lp = m.get(ex.id);
       if (!lp?.sets?.length) { lastLine.textContent = 'First time logging this lift'; return; }
       const when = lp.performed_at ? shortDate(localDateISO(new Date(lp.performed_at))) : '';
@@ -215,7 +252,7 @@ export function renderWorkoutForm(root, form, opts) {
     });
 
     const photosRow = el('div', { class: 'photos' });
-    renderPhotos(photosRow, ex.id);
+    if (!activity) renderPhotos(photosRow, ex.id);
 
     const setsBox = el('div', { class: 'sets' });
     // Once a lift is underway, sets go in order: highlight the first set not done yet.
@@ -261,6 +298,37 @@ export function renderWorkoutForm(root, form, opts) {
       ),
       body,
     );
+    const sessionNotes = el('input', {
+      type: 'text', class: 'session-notes', placeholder: 'Notes for today (e.g. taking it easy)', value: entry.notes,
+      oninput: (e) => { entry.notes = e.target.value; changed(); },
+    });
+    if (activity) {
+      // Activity: minutes + how hard it felt, instead of sets.
+      const effortRow = el('div', { class: 'effort three', role: 'group', 'aria-label': 'Effort' }, [1, 2, 3].map((n) => el('button', {
+        type: 'button', 'aria-pressed': String(entry.effort === n),
+        onclick: (e) => {
+          entry.effort = entry.effort === n ? null : n;
+          $$('button', e.currentTarget.parentElement).forEach((b, i) => b.setAttribute('aria-pressed', String(entry.effort === i + 1)));
+          changed();
+        },
+      }, el('b', {}, effortSymbol(n)), el('span', {}, ['Easy', 'As expected', 'Hard'][n - 1]))));
+      body.append(
+        lastLine,
+        el('label', { class: 'setup-wrap' }, el('span', { class: 'label' }, 'Notes (remembered for next time) ', setupStatus), setup),
+        el('div', { class: 'activity-fields' },
+          el('label', { class: 'field' }, el('span', {}, 'Minutes'),
+            el('input', {
+              type: 'text', inputmode: 'numeric', class: 'minutes', placeholder: 'min', value: entry.duration_min || '',
+              oninput: (e) => { entry.duration_min = e.target.value; changed(); },
+            })),
+          el('div', { class: 'field' }, el('span', { class: 'label' }, 'Effort'), effortRow),
+        ),
+        sessionNotes,
+      );
+      setup.placeholder = 'Where, who with…';
+      applyCollapsed();
+      return card;
+    }
     body.append(
       lastLine,
       el('label', { class: 'setup-wrap' }, el('span', { class: 'label' }, 'Setup (remembered for next time) ', setupStatus), setup),
@@ -278,10 +346,7 @@ export function renderWorkoutForm(root, form, opts) {
           },
         }, '+ Set'),
       ),
-      el('input', {
-        type: 'text', class: 'session-notes', placeholder: 'Notes for today (e.g. taking it easy)', value: entry.notes,
-        oninput: (e) => { entry.notes = e.target.value; changed(); },
-      }),
+      sessionNotes,
     );
     applyCollapsed();
     return card;
@@ -340,9 +405,12 @@ export function renderWorkoutForm(root, form, opts) {
   }
 
   async function addLift(ex) {
-    const last = (await getLastPerformance([ex.id])).get(ex.id);
-    const count = Math.max(1, last?.sets?.length || 0);
-    const entry = { key: uid(), exercise_id: ex.id, notes: '', sets: Array.from({ length: count }, () => newSet(null, ex)) };
+    let sets = [];
+    if (!db.isActivity(ex)) {
+      const last = (await getLastPerformance([ex.id])).get(ex.id);
+      sets = Array.from({ length: Math.max(1, last?.sets?.length || 0) }, () => newSet(null, ex));
+    }
+    const entry = { key: uid(), exercise_id: ex.id, notes: '', duration_min: '', effort: null, sets };
     form.entries.push(entry);
     changed(); rerender();
     root.querySelector(`[data-key="${entry.key}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -355,8 +423,13 @@ export function renderWorkoutForm(root, form, opts) {
       alreadyAdded: new Set(form.entries.map((e) => e.exercise_id)),
       onPick: addLift,
       onCreate: async (name) => {
+        const kind = await choose(`New: ${name}`, 'What kind is it?', [
+          { label: 'Lift: sets of weight × reps', value: 'lift', primary: true },
+          { label: 'Activity: minutes + effort (tennis, volleyball…)', value: 'activity' },
+        ]);
+        if (!kind) return;
         try {
-          const ex = await db.createExercise({ name });
+          const ex = await db.createExercise({ name, kind });
           toast(`Created ${ex.name}`);
           await addLift(ex);
         } catch (err) {
@@ -404,6 +477,7 @@ export function renderWorkoutForm(root, form, opts) {
       if (!mode) return;
     }
     const skipped = await applyPlan(form, t.entries, mode);
+    if (!String(form.title || '').trim() || mode === 'replace') form.title = t.name;
     changed(); rerender();
     toast(skipped ? `Loaded ${t.name} (${skipped} deleted exercise skipped)` : `Loaded ${t.name}`);
   }
@@ -474,7 +548,7 @@ export async function saveAsTemplate(form, suggested = '') {
   if (!entries.length) { toast('Add at least one lift first.', true); return; }
   let existing = [];
   try { existing = await db.listTemplates(); } catch (err) { showError(err); return; }
-  const raw = prompt('Name this workout (e.g. Push day)', suggested);
+  const raw = prompt('Name this workout (e.g. Push day)', suggested || form.title || '');
   if (raw == null) return;
   const name = raw.trim().replace(/\s+/g, ' ').slice(0, 60);
   if (!name) return;

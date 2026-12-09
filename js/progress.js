@@ -120,7 +120,7 @@ export async function openProgress() {
   fill(root, el('p', { class: 'muted' }, 'Loading…'));
   await db.loadCore();
 
-  const exercises = db.state.exercises;
+  const exercises = db.state.exercises.filter((e) => !db.isActivity(e)); // charts are for lifts
   let selected = null;
   try { selected = Number(localStorage.getItem(PREF_KEY)) || null; } catch { /* ignore */ }
   if (!exercises.some((e) => e.id === selected)) selected = exercises[0]?.id ?? null;

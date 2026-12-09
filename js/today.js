@@ -133,13 +133,18 @@ function renderForm(root) {
 async function submit() {
   const { form: clean, droppedSets, droppedLifts, errors } = validateForm(form);
   if (errors.length) { toast(errors[0], true); return; }
-  if (!clean.entries.length) { toast('Add at least one lift with a set before submitting.', true); return; }
+  if (!clean.entries.length) { toast('Add a lift with a set, or an activity, before submitting.', true); return; }
   const setCount = clean.entries.reduce((n, e) => n + e.sets.length, 0);
   const notes = [
     droppedSets ? `${droppedSets} empty set${droppedSets === 1 ? '' : 's'} will be left out.` : '',
-    droppedLifts ? `${droppedLifts} lift${droppedLifts === 1 ? '' : 's'} with no sets will be left out.` : '',
+    droppedLifts ? `${droppedLifts} empty lift${droppedLifts === 1 ? '' : 's'} or activit${droppedLifts === 1 ? 'y' : 'ies'} will be left out.` : '',
   ].filter(Boolean).join('\n');
-  if (!confirm(`Submit workout: ${clean.entries.length} lift${clean.entries.length === 1 ? '' : 's'}, ${setCount} set${setCount === 1 ? '' : 's'}?${notes ? `\n\n${notes}` : ''}`)) return;
+  const actCount = clean.entries.filter((e) => db.isActivity(db.exerciseById(e.exercise_id))).length;
+  const what = [
+    clean.entries.length - actCount ? `${clean.entries.length - actCount} lift${clean.entries.length - actCount === 1 ? '' : 's'}, ${setCount} set${setCount === 1 ? '' : 's'}` : null,
+    actCount ? `${actCount} activit${actCount === 1 ? 'y' : 'ies'}` : null,
+  ].filter(Boolean).join(', ');
+  if (!confirm(`Submit workout: ${what}?${notes ? `\n\n${notes}` : ''}`)) return;
 
   pushToServer.cancel();
   try {
@@ -147,8 +152,17 @@ async function submit() {
   } catch (err) { showError(err); return; }
   clearLocal(workout.id);
   rememberLabels(clean).then(() => window.dispatchEvent(new Event('gainz:labels-changed')));
+  window.dispatchEvent(new Event('gainz:workouts-changed')); // History/calendar reload
   clearLastPerformance();
-  lastSubmitted = `${clean.entries.length} lift${clean.entries.length === 1 ? '' : 's'} · ${setCount} sets · ${clean.entries.map((e) => db.exerciseById(e.exercise_id)?.name).join(', ')}`;
+  const liftCount = clean.entries.filter((e) => !db.isActivity(db.exerciseById(e.exercise_id))).length;
+  lastSubmitted = [
+    clean.title || null,
+    liftCount ? `${liftCount} lift${liftCount === 1 ? '' : 's'} · ${setCount} set${setCount === 1 ? '' : 's'}` : null,
+    clean.entries.map((e) => {
+      const ex = db.exerciseById(e.exercise_id);
+      return db.isActivity(ex) && e.duration_min ? `${ex.name} ${e.duration_min} min` : ex?.name;
+    }).join(', '),
+  ].filter(Boolean).join(' · ');
   workout = null; form = null; saveState = 'saved';
   if (navigator.vibrate) navigator.vibrate(40);
   renderEmpty($('#today-root'));
@@ -186,6 +200,26 @@ export async function repeatIntoToday(plan) {
     formOpts = {};
     await applyPlan(form, plan, 'append');
     onFormChange();
+    location.hash = '#/today';
+  } catch (err) { showError(err); }
+}
+
+// Calendar: "Log a workout for this day" on an empty past day.
+export async function startWorkoutOn(dateISO) {
+  try {
+    await db.loadCore();
+    if (await db.getDraft()) {
+      toast('Finish or discard the workout in progress first.', true);
+      location.hash = '#/today';
+      return;
+    }
+    lastSubmitted = null;
+    form = emptyForm();
+    form.performed_on = dateISO;
+    form.saved_at = new Date().toISOString();
+    workout = await db.startWorkout(form);
+    writeLocal(workout.id, form);
+    formOpts = { dayInfoOpen: true }; // shows the date it's being logged for
     location.hash = '#/today';
   } catch (err) { showError(err); }
 }

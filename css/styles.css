@@ -7,6 +7,8 @@
   --muted: #8d97a5;
   --accent: #4ade80;
   --accent-text: #06260f;
+  --activity: #60a5fa;      /* activities (tennis, volleyball…); lifts use --accent */
+  --activity-text: #071a33;
   --danger: #f87171;
   --warn: #fbbf24;
   --radius: 14px;
@@ -135,6 +137,19 @@ button.list-item:active { background: var(--surface-2); }
 
 .effort { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .effort.five { grid-template-columns: repeat(5, 1fr); }
+.effort.three { grid-template-columns: repeat(3, 1fr); }
+.effort.three button b { font-size: 22px; }
+
+/* Workout name above Day info */
+.workout-title { margin-bottom: 12px; }
+
+/* Activity cards: blue edge + blue effort selection */
+.lift.activity { border-left: 3px solid var(--activity); }
+.lift.activity .effort button[aria-pressed=true] { background: var(--activity); border-color: var(--activity); color: var(--activity-text); }
+.lift.activity .effort button[aria-pressed=true] span { color: var(--activity-text); }
+.activity-fields { display: grid; grid-template-columns: 90px 1fr; gap: 10px; align-items: end; }
+.activity-fields .field { margin-bottom: 0; }
+.activity-fields input.minutes { text-align: center; }
 .effort button { border: 1px solid var(--border); background: var(--surface-2); border-radius: 10px; min-height: 48px; padding: 4px 2px; line-height: 1.1; }
 .effort button b { display: block; font-size: 17px; }
 .effort button span { font-size: 10px; color: var(--muted); }
@@ -261,3 +276,48 @@ textarea.setup { min-height: 40px; font-size: 15px; padding: 8px 10px; }
 @media (max-width: 360px) {
   .set-row, .set-head { grid-template-columns: 24px 1.3fr 1fr 48px 28px; gap: 3px; }
 }
+
+/* Lift / Activity type */
+.tag-activity { color: var(--text); background: color-mix(in srgb, var(--activity) 22%, transparent); }
+.chip-hint { color: var(--muted); font-weight: 400; font-size: 13px; }
+.chip[aria-pressed=true] .chip-hint { color: inherit; opacity: .75; }
+.chip-activity[aria-pressed=true] { background: var(--activity); border-color: var(--activity); color: var(--activity-text); }
+
+/* ---------- History: List | Calendar switch ---------- */
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin-bottom: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+.seg button { min-height: 38px; border: 0; border-radius: 9px; background: none; color: var(--muted); font: inherit; font-weight: 600; font-size: 15px; }
+.seg button[aria-selected=true] { background: var(--surface-2); color: var(--text); box-shadow: 0 0 0 1px var(--border); }
+
+.wi-name { font-weight: 600; }
+.workout-item.is-activity { border-left: 3px solid var(--activity); }
+.workout-name { margin: 0 0 4px; font-size: 18px; text-transform: none; letter-spacing: 0; color: var(--text); }
+
+/* ---------- Calendar ---------- */
+.cal-card { padding: 12px 8px 10px; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; margin: 0 4px 8px; }
+.cal-title { background: none; border: 0; color: var(--text); font: inherit; font-size: 17px; font-weight: 700; padding: 6px 10px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; touch-action: pan-y; }
+.cal-dow { text-align: center; font-size: 11px; font-weight: 600; color: var(--muted); padding-bottom: 4px; }
+.cal-day {
+  display: flex; flex-direction: column; align-items: stretch; gap: 2px;
+  min-height: 62px; padding: 3px 2px 4px; min-width: 0;
+  background: none; border: 1px solid transparent; border-radius: 9px;
+  color: var(--text); font: inherit; text-align: center; cursor: pointer;
+}
+.cal-num { font-size: 13px; line-height: 20px; font-weight: 600; }
+.cal-day.out .cal-num { color: var(--muted); opacity: .45; }
+.cal-day.future .cal-num { color: var(--muted); }
+.cal-day.today .cal-num { color: var(--accent); }
+.cal-day.today .cal-num::after { content: ''; display: block; width: 4px; height: 4px; margin: -2px auto 0; border-radius: 50%; background: var(--accent); }
+.cal-day.selected { background: var(--surface-2); border-color: var(--border); }
+/* Tags: tinted fill + colored edge, text stays in the text color */
+.cal-tag {
+  display: block; font-size: 10px; line-height: 15px; font-weight: 600;
+  padding: 0 3px; border-radius: 4px; border-left: 2px solid;
+  white-space: nowrap; overflow: hidden; text-overflow: clip; text-align: left;
+}
+@media (max-width: 360px) { .cal-tag { padding: 0 1px 0 2px; letter-spacing: -.02em; } }
+.cal-tag.lift { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 20%, transparent); }
+.cal-tag.activity { border-color: var(--activity); background: color-mix(in srgb, var(--activity) 24%, transparent); }
+.cal-more { font-size: 10px; color: var(--muted); line-height: 12px; }
+.cal-summary { margin: 8px 4px 0; text-align: center; }

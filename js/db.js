@@ -39,7 +39,7 @@ function check({ data, error }) {
 export async function loadCore(force = false) {
   if (state.loaded && !force) return;
   const [exRes, mgRes, linkRes] = await Promise.all([
-    sb.from('exercises').select('id, name, notes, default_weight_label').order('name'),
+    sb.from('exercises').select(EXERCISE_COLS).order('name'),
     sb.from('muscle_groups').select('id, name, sort_order').order('sort_order').order('name'),
     sb.from('exercise_muscle_groups').select('exercise_id, muscle_group_id'),
   ]);
@@ -72,14 +72,17 @@ export function orderedGroupIds(ids) {
   return ids.filter((id) => pos.has(id)).sort((a, b) => pos.get(a) - pos.get(b));
 }
 
+const EXERCISE_COLS = 'id, name, notes, default_weight_label, kind';
+export const isActivity = (ex) => ex?.kind === 'activity';
+
 function sortExercises() {
   state.exercises.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export async function createExercise({ name, notes = null, default_weight_label = 'lb', groupIds = [] }) {
+export async function createExercise({ name, notes = null, default_weight_label = 'lb', kind = 'lift', groupIds = [] }) {
   const data = check(await sb.from('exercises')
-    .insert({ name, notes, default_weight_label })
-    .select('id, name, notes, default_weight_label').single());
+    .insert({ name, notes, default_weight_label, kind })
+    .select(EXERCISE_COLS).single());
   const ex = { ...data, groupIds: [] };
   state.exercises.push(ex);
   sortExercises();
@@ -89,7 +92,7 @@ export async function createExercise({ name, notes = null, default_weight_label 
 
 export async function updateExercise(id, fields) {
   const data = check(await sb.from('exercises').update(fields).eq('id', id)
-    .select('id, name, notes, default_weight_label').single());
+    .select(EXERCISE_COLS).single());
   const ex = exerciseById(id);
   if (ex) Object.assign(ex, data);
   sortExercises();
@@ -145,7 +148,7 @@ export async function deleteMuscleGroup(id) {
 }
 
 // ---------- Workouts ----------
-const WORKOUT_COLS = 'id, status, performed_on, started_at, submitted_at, bodyweight, energy, sleep_hours, notes';
+const WORKOUT_COLS = 'id, status, performed_on, title, started_at, submitted_at, bodyweight, energy, sleep_hours, notes';
 
 export async function getDraft() {
   return check(await sb.from('workouts').select(`${WORKOUT_COLS}, draft`).eq('status', 'draft').maybeSingle());
@@ -153,7 +156,7 @@ export async function getDraft() {
 
 export async function startWorkout(draft) {
   const { data, error } = await sb.from('workouts')
-    .insert({ performed_on: localDateISO(), draft })
+    .insert({ performed_on: draft?.performed_on || localDateISO(), draft })
     .select(`${WORKOUT_COLS}, draft`).single();
   if (error?.code === '23505') return getDraft(); // already have one in progress
   if (error) throw error;
@@ -172,6 +175,7 @@ export async function deleteWorkout(id) {
 export async function saveWorkout(id, form, submit) {
   const payload = {
     performed_on: form.performed_on,
+    title: form.title || '',
     bodyweight: form.bodyweight,
     energy: form.energy,
     sleep_hours: form.sleep_hours,
@@ -179,6 +183,8 @@ export async function saveWorkout(id, form, submit) {
     entries: form.entries.map((e) => ({
       exercise_id: e.exercise_id,
       notes: e.notes,
+      duration_min: e.duration_min ?? '',
+      effort: e.effort ?? '',
       sets: e.sets.map((s) => ({
         weight: s.weight, weight_label: s.weight_label, reps: Number(s.reps), effort: s.effort, logged_at: s.logged_at,
       })),
@@ -191,7 +197,7 @@ export async function saveWorkout(id, form, submit) {
 async function attachEntries(workouts) {
   if (!workouts.length) return workouts;
   const entries = check(await sb.from('workout_entries')
-    .select('id, workout_id, exercise_id, position, notes')
+    .select('id, workout_id, exercise_id, position, notes, duration_min, effort')
     .in('workout_id', workouts.map((w) => w.id)).order('position'));
   const sets = entries.length ? check(await sb.from('sets')
     .select('id, entry_id, set_number, weight, weight_label, reps, effort, performed_at')
@@ -216,6 +222,32 @@ export async function listWorkouts({ offset = 0, pageSize = 15 } = {}) {
     .order('performed_on', { ascending: false }).order('started_at', { ascending: false }).order('id', { ascending: false })
     .range(offset, offset + pageSize - 1);
   return attachEntries(check(await q));
+}
+
+// Submitted workouts between two dates (inclusive, 'YYYY-MM-DD'), for the calendar.
+export async function listWorkoutsBetween(from, to) {
+  const q = sb.from('workouts').select(WORKOUT_COLS).eq('status', 'submitted')
+    .gte('performed_on', from).lte('performed_on', to)
+    .order('performed_on').order('started_at').order('id').limit(400);
+  return attachEntries(check(await q));
+}
+
+// Most recent submitted minutes/effort for activity exercises: Map(exercise_id -> {duration_min, effort, performed_on}).
+export async function lastActivity(exerciseIds) {
+  const result = new Map();
+  if (!exerciseIds.length) return result;
+  const entries = check(await sb.from('workout_entries').select('workout_id, exercise_id, duration_min, effort')
+    .in('exercise_id', exerciseIds).order('id', { ascending: false }).limit(200));
+  if (!entries.length) return result;
+  const workouts = check(await sb.from('workouts').select('id, performed_on')
+    .in('id', [...new Set(entries.map((e) => e.workout_id))]).eq('status', 'submitted'));
+  const dateOf = new Map(workouts.map((w) => [w.id, w.performed_on]));
+  for (const e of entries) {
+    if (!dateOf.has(e.workout_id)) continue;
+    const prev = result.get(e.exercise_id);
+    if (!prev || dateOf.get(e.workout_id) > prev.performed_on) result.set(e.exercise_id, { ...e, performed_on: dateOf.get(e.workout_id) });
+  }
+  return result;
 }
 
 export async function getWorkout(id) {
