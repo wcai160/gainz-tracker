@@ -308,7 +308,9 @@ textarea.setup { min-height: 40px; font-size: 15px; padding: 8px 10px; }
 .cal-day.out .cal-num { color: var(--muted); opacity: .45; }
 .cal-day.future .cal-num { color: var(--muted); }
 .cal-day.today .cal-num { color: var(--accent); }
-.cal-day.today .cal-num::after { content: ''; display: block; width: 4px; height: 4px; margin: -2px auto 0; border-radius: 50%; background: var(--accent); }
+/* Today's dot floats above the number and takes no space, so tags line up across the row */
+.cal-day { position: relative; }
+.cal-day.today::before { content: ''; position: absolute; top: 2px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--accent); }
 .cal-day.selected { background: var(--surface-2); border-color: var(--border); }
 /* Tags: tinted fill + colored edge, text stays in the text color */
 .cal-tag {
