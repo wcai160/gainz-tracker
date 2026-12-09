@@ -232,6 +232,38 @@ export async function listWorkoutsBetween(from, to) {
   return attachEntries(check(await q));
 }
 
+// Dates of submitted workouts since a date (for the weekly-goal streak).
+export async function workoutDates(from) {
+  const rows = check(await sb.from('workouts').select('performed_on').eq('status', 'submitted')
+    .gte('performed_on', from).order('performed_on').limit(2000));
+  return rows.map((r) => r.performed_on);
+}
+
+// Heaviest numeric set per exercise logged before a moment: Map(exercise_id -> [{weight, weight_label}...]).
+export async function setsBefore(exerciseIds, beforeISO) {
+  const out = new Map();
+  if (!exerciseIds.length) return out;
+  const rows = check(await sb.from('sets').select('exercise_id, weight, weight_label')
+    .in('exercise_id', exerciseIds).lt('performed_at', beforeISO).not('weight', 'is', null)
+    .order('weight', { ascending: false }).limit(3000));
+  for (const r of rows) {
+    if (!out.has(r.exercise_id)) out.set(r.exercise_id, []);
+    out.get(r.exercise_id).push(r);
+  }
+  return out;
+}
+
+// ---------- Preferences (kept on the login itself, so they follow you across devices) ----------
+export function prefs() {
+  return state.session?.user?.user_metadata || {};
+}
+export async function savePrefs(fields) {
+  const { data, error } = await sb.auth.updateUser({ data: fields });
+  if (error) throw error;
+  if (state.session && data?.user) state.session = { ...state.session, user: data.user };
+  return data.user.user_metadata;
+}
+
 // Most recent submitted minutes/effort for activity exercises: Map(exercise_id -> {duration_min, effort, performed_on}).
 export async function lastActivity(exerciseIds) {
   const result = new Map();

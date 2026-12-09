@@ -38,21 +38,17 @@ export async function openSettings() {
     el('div', { class: 'list' }, el('button', {
       type: 'button', class: 'list-item', onclick: () => { location.hash = '#/exercises/groups'; },
     }, el('span', {}, `Edit muscle groups (${db.state.muscleGroups.length})`), el('span', { class: 'chev' }, '›'))),
-    el('h2', { class: 'section-title' }, 'Account'),
-    el('div', { class: 'card' },
-      el('p', { class: 'muted small' }, `Signed in as ${(db.state.session?.user?.email || '').replace(/@example\.com$/, '')}`),
-      el('button', {
-        type: 'button', class: 'btn btn-danger',
-        onclick: logOut,
-      }, 'Log out'),
-    ),
+    el('h2', { class: 'section-title' }, 'App'),
+    el('div', { class: 'list' }, el('button', {
+      type: 'button', class: 'list-item', onclick: () => { location.hash = '#/settings'; },
+    }, el('span', {}, 'Settings: weekly goal, account'), el('span', { class: 'chev' }, '›'))),
   );
 }
 
 // Log out on this phone no matter what. If the server says the session is
 // already gone (expired, or revoked by a password change), the login stored
 // on the phone is cleared by hand so you're never stuck "logged in".
-async function logOut() {
+export async function logOut() {
   let failed = false;
   try { failed = Boolean((await db.sb.auth.signOut()).error); } catch { failed = true; }
   if (!failed) return; // onAuthStateChange shows the login screen

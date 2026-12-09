@@ -4,6 +4,7 @@ import * as db from './db.js';
 import {
   emptyForm, renderWorkoutForm, validateForm, applyPlan, rememberLabels, saveAsTemplate, clearLastPerformance,
 } from './workout-form.js';
+import { renderHome } from './home.js';
 
 let workout = null;       // the draft workouts row
 let form = null;          // its form contents
@@ -62,7 +63,7 @@ function setSaveState(s) {
 
 // ---------- Screen ----------
 export async function openToday() {
-  show('today', { title: 'Today' });
+  show('today', { title: 'Today', action: { label: '⚙', aria: 'Settings', onClick: () => { location.hash = '#/settings'; } } });
   const root = $('#today-root');
   fill(root, el('p', { class: 'muted' }, 'Loading…'));
   await db.loadCore();
@@ -91,17 +92,22 @@ export async function openToday() {
 }
 
 function renderEmpty(root) {
-  fill(root, 
+  const summary = el('div');     // goal, streak, this week, last workout
+  const highlights = el('div');  // recent highlights
+  fill(root,
     lastSubmitted ? el('div', { class: 'card done-card' },
       el('h2', {}, 'Workout submitted 💪'),
       el('p', { class: 'muted' }, lastSubmitted),
     ) : null,
+    summary,
     el('div', { class: 'card start-card' },
       el('p', { class: 'muted' }, 'No workout in progress.'),
       el('button', { type: 'button', class: 'btn btn-primary btn-lg', onclick: () => start(false) }, 'Start workout'),
       el('button', { type: 'button', class: 'btn', onclick: () => start(true) }, 'Start from a saved workout'),
     ),
+    highlights,
   );
+  renderHome(summary, highlights);
 }
 
 async function start(fromSaved) {

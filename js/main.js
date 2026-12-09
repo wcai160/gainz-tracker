@@ -4,7 +4,8 @@ import * as db from './db.js';
 import { openToday, flushDraft, resetToday } from './today.js';
 import { openHistory, openHistoryHome, openCalendar, openWorkout, openWorkoutEdit, resetHistory } from './history.js';
 import { openProgress } from './progress.js';
-import { openSettings, openExerciseEdit, openGroups } from './settings.js';
+import { openSettings, openExerciseEdit, openGroups, logOut } from './settings.js';
+import { openPrefs } from './home.js';
 
 function isConfigured() {
   const c = window.APP_CONFIG || {};
@@ -31,7 +32,7 @@ async function route() {
     if (h === '#/exercises/groups') return await openGroups();
     if (h === '#/exercises/new') return await openExerciseEdit(null);
     if ((m = h.match(/^#\/exercises\/(\d+)$/))) return await openExerciseEdit(Number(m[1]));
-    if (h.startsWith('#/settings')) return location.replace('#/exercises'); // old links
+    if (h === '#/settings') return await openPrefs({ logOut });
     location.replace('#/today');
   } catch (err) {
     showError(err);

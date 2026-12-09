@@ -163,8 +163,8 @@ button.list-item:active { background: var(--surface-2); }
 .lift-name { font-size: 18px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lift-summary { grid-column: 2; }
 .lift-summary:empty { display: none; }
-.chev { width: 9px; height: 9px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); margin: -4px 0 0 3px; transition: transform .15s; }
-.lift.collapsed .chev { transform: rotate(-45deg); margin: 0 0 0 1px; }
+.lift-toggle .chev { width: 9px; height: 9px; font-size: 0; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); margin: -4px 0 0 3px; transition: transform .15s; }
+.lift.collapsed .lift-toggle .chev { transform: rotate(-45deg); margin: 0 0 0 1px; }
 .lift.collapsed { padding-bottom: 10px; }
 .lift-body { margin-top: 2px; }
 .last-line { margin: 2px 0 10px; }
@@ -323,3 +323,34 @@ textarea.setup { min-height: 40px; font-size: 15px; padding: 8px 10px; }
 .cal-tag.activity { border-color: var(--activity); background: color-mix(in srgb, var(--activity) 24%, transparent); }
 .cal-more { font-size: 10px; color: var(--muted); line-height: 12px; }
 .cal-summary { margin: 8px 4px 0; text-align: center; }
+
+/* ---------- Today start screen ---------- */
+.week-card { padding: 14px 10px 10px; }
+.week-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; padding: 0 4px; }
+.streak { white-space: nowrap; }
+.lw-text { min-width: 0; }
+.streak-n { font-size: 18px; font-weight: 700; }
+.week-progress { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.pips { display: inline-flex; gap: 4px; }
+.pip { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--muted); }
+.pip.on { background: var(--accent); border-color: var(--accent); }
+.week-sub { margin: 4px 4px 10px; }
+.week-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.week-strip .cal-day { min-height: 70px; }
+.week-strip .cal-day.today::before { top: 16px; } /* sits between the weekday letter and the date */
+.cal-dow-sm { font-size: 10px; font-weight: 600; color: var(--muted); line-height: 12px; margin-bottom: 4px; }
+.last-workout { display: flex; align-items: center; gap: 4px; width: 100%; margin-top: 10px; padding: 10px 4px 2px; border: 0; border-top: 1px solid var(--border); background: none; color: var(--text); font: inherit; text-align: left; }
+.last-workout .chev { margin-left: auto; color: var(--muted); }
+
+.highlights h2 { margin-bottom: 6px; }
+.highlight { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 2px; border: 0; border-top: 1px solid var(--border); background: none; color: var(--text); font: inherit; text-align: left; }
+.highlight:first-of-type { border-top: 0; }
+.hl-icon { font-size: 20px; width: 26px; text-align: center; flex: none; }
+.hl-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hl-text b { font-weight: 600; }
+.highlight .chev { margin-left: auto; color: var(--muted); }
+
+/* Settings */
+.goal-chips { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.goal-chips .chip { justify-content: center; padding-left: 0; padding-right: 0; font-weight: 700; }
+.goal-status { min-height: 20px; margin-top: 6px; }

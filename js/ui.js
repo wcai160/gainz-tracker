@@ -120,10 +120,10 @@ export function uid() {
 }
 
 // ---------- Screens ----------
-const VIEWS = ['config', 'auth', 'today', 'history', 'workout', 'progress', 'settings', 'exercise-edit', 'groups'];
+const VIEWS = ['config', 'auth', 'today', 'history', 'workout', 'progress', 'settings', 'exercise-edit', 'groups', 'prefs'];
 const TAB_FOR_VIEW = {
   today: 'today', history: 'history', workout: 'history', progress: 'progress',
-  settings: 'exercises', 'exercise-edit': 'exercises', groups: 'exercises',
+  settings: 'exercises', 'exercise-edit': 'exercises', groups: 'exercises', prefs: 'today',
 };
 
 export function show(view, { title = 'Gainz', back = null, action = null, tabs = true } = {}) {

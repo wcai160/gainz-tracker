@@ -3,6 +3,7 @@ import { fill, el, $, show, toast, showError, dayLabel, fmtSet, effortSymbol, fm
 import * as db from './db.js';
 import { formFromWorkout, renderWorkoutForm, validateForm, saveAsTemplate, clearLastPerformance } from './workout-form.js';
 import { repeatIntoToday, startWorkoutOn } from './today.js';
+import { workoutTags, isActivityEntry } from './tags.js';
 
 let cache = { items: [], done: false };
 const monthCache = new Map(); // 'YYYY-MM' -> Promise<workouts[]>
@@ -16,7 +17,7 @@ export function resetHistory() {
 let historyHome = '#/history';
 
 const VIEW_KEY = 'gainz:history-view';
-function savedView() { try { return localStorage.getItem(VIEW_KEY) || 'list'; } catch { return 'list'; } }
+function savedView() { try { return localStorage.getItem(VIEW_KEY) || 'calendar'; } catch { return 'calendar'; } }
 function saveView(v) { try { localStorage.setItem(VIEW_KEY, v); } catch { /* storage unavailable */ } }
 
 const ENERGY = ['', 'Low', 'Meh', 'OK', 'Good', 'Great'];
@@ -30,7 +31,6 @@ function dayInfoText(w) {
 }
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-const isActivityEntry = (e) => db.isActivity(db.exerciseById(e.exercise_id));
 
 function activityText(e) {
   return [e.duration_min ? `${e.duration_min} min` : null, e.effort ? `effort ${effortSymbol(e.effort)}` : null].filter(Boolean).join(' · ');
@@ -45,34 +45,6 @@ function workoutSummary(w) {
     lifts.length ? `${plural(lifts.length, 'lift')}, ${plural(setCount, 'set')}` : null,
     ...acts.map((e) => [db.exerciseById(e.exercise_id)?.name, e.duration_min ? `${e.duration_min} min` : null].filter(Boolean).join(' ')),
   ].filter(Boolean).join(' · ') || 'Empty';
-}
-
-// ---------- Tags (calendar) ----------
-// Lifts get one green tag (the workout's name, or its main muscle group);
-// each activity gets a blue tag with its own name.
-function shortName(title) {
-  return String(title || '').trim().replace(/\s+(day|workout)$/i, '');
-}
-
-function mainGroup(entries) {
-  const counts = new Map();
-  for (const e of entries) {
-    for (const id of db.exerciseById(e.exercise_id)?.groupIds || []) counts.set(id, (counts.get(id) || 0) + 1);
-  }
-  if (!counts.size) return null;
-  const order = new Map(db.state.muscleGroups.map((g, i) => [g.id, i]));
-  const [best] = [...counts.entries()].sort((a, b) => b[1] - a[1] || (order.get(a[0]) ?? 99) - (order.get(b[0]) ?? 99))[0];
-  return db.groupName(best);
-}
-
-function workoutTags(w) {
-  const lifts = w.entries.filter((e) => !isActivityEntry(e));
-  const acts = w.entries.filter(isActivityEntry);
-  const tags = [];
-  if (lifts.length) tags.push({ kind: 'lift', label: shortName(w.title) || mainGroup(lifts) || 'Lift' });
-  for (const e of acts) tags.push({ kind: 'activity', label: db.exerciseById(e.exercise_id)?.name || 'Activity' });
-  if (!tags.length) tags.push({ kind: 'lift', label: shortName(w.title) || 'Workout' });
-  return tags;
 }
 
 // ---------- Shared row ----------
@@ -100,16 +72,16 @@ function workoutRow(w, onDeleted) {
 
 function viewSwitch(active) {
   return el('div', { class: 'seg', role: 'tablist', 'aria-label': 'History view' },
-    [['list', 'List'], ['calendar', 'Calendar']].map(([v, label]) => el('button', {
+    [['calendar', 'Calendar'], ['list', 'List']].map(([v, label]) => el('button', {
       type: 'button', role: 'tab', 'aria-selected': String(v === active),
       onclick: () => { if (v !== active) { saveView(v); location.hash = v === 'list' ? '#/history/list' : '#/history/calendar'; } },
     }, label)));
 }
 
-// #/history: open whichever view you used last.
+// #/history: the calendar, unless you last chose the list.
 export async function openHistoryHome() {
-  if (savedView() === 'calendar') { location.replace('#/history/calendar'); return; }
-  return openHistory();
+  if (savedView() === 'list') return openHistory();
+  location.replace('#/history/calendar');
 }
 
 // ---------- List ----------
