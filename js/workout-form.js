@@ -186,8 +186,9 @@ export function renderWorkoutForm(root, form, opts) {
 
   const dayInfo = el('details', { class: 'card day-info', open: opts.dayInfoOpen ? true : null },
     el('summary', {}, el('span', {}, 'Day info'), summaryText),
-    el('div', { class: 'grid-3' },
-      field('Date', el('input', { type: 'date', value: form.performed_on, required: true, oninput: bind('performed_on') })),
+    el('div', { class: 'day-grid' },
+      el('label', { class: 'field field-date' }, el('span', {}, 'Date'),
+        el('input', { type: 'date', value: form.performed_on, required: true, oninput: bind('performed_on') })),
       field('Bodyweight (lb)', el('input', { type: 'text', inputmode: 'decimal', value: form.bodyweight, placeholder: '—', oninput: bind('bodyweight', refreshSummary) })),
       field('Sleep (hours)', el('input', { type: 'text', inputmode: 'decimal', value: form.sleep_hours, placeholder: '—', oninput: bind('sleep_hours', refreshSummary) })),
     ),
